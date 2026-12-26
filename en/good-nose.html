@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Good Nose</title>
+<meta name="claude:search" content="Good Nose is a daily logic puzzle about dogs and buried bones. Each dog points its nose along a row or column and its tag says how many bones it smells that way; puppies are always off by one. Sunny backyard look with a striped lawn, picket fence and top-down dogs.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1f2f49;--sky:#cbe5f3;--red:#cf2e36;--ball:#dbe64c}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:600 16px/1.35 "Baloo 2","Trebuchet MS",sans-serif;color:var(--ink);background:var(--sky);display:flex;justify-content:center}
+main{width:100%;max-width:480px;min-height:100%;display:flex;flex-direction:column;padding:10px 14px 14px;gap:10px}
+header{display:flex;align-items:center;gap:8px}
+h1{font-size:28px;font-weight:800;margin:0;flex:1;line-height:1}
+h1 small{display:block;font-size:15px;font-weight:600;margin-top:3px}
+button{font:inherit;color:inherit;cursor:pointer}
+.b{border:0;border-radius:12px;background:#fff;min-height:44px;padding:0 14px}
+.b:active{background:#e9f3f9}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#stat{display:flex;justify-content:space-between;font-size:17px}
+#yard{position:relative;border:10px solid #fff;border-radius:6px;background:#fff;outline:2px solid #a9c9da}
+#g{display:grid;touch-action:none;user-select:none;-webkit-user-select:none}
+.c{position:relative;aspect-ratio:1;border:0;padding:0;margin:0;background:#76b04f;overflow:visible;min-width:0}
+.c.a{background:#82bb59}
+.c.lit{background:#c9e08a}
+.c.hot{background:var(--ball)}
+.c:focus-visible{outline-offset:-4px;z-index:2}
+.c svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;left:50%;top:50%;width:46%;height:46%;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:2.5px solid var(--red);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(14px,4.4vw,21px);line-height:1;pointer-events:none}
+.pup .tag{border:2.5px dashed #1f2f49;background:#ffe3ec}
+.done .tag{opacity:.55}
+#say{min-height:46px;margin:0;font-size:17px;text-wrap:pretty}
+#tools{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+#tools .b{min-height:52px;font-size:18px}
+#tools .on{background:var(--ink);color:#fff}
+.row{display:flex;gap:8px}.row .b{flex:1}
+#dlg{position:fixed;inset:0;background:#1f2f49b8;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+#dlg.on{display:flex}
+#dlg>div{background:#fff;border-radius:14px;padding:22px;max-width:380px;width:100%;max-height:100%;overflow:auto}
+#dlg h2{font-size:30px;font-weight:800;margin:0 0 6px;line-height:1.05}
+#dlg p,#dlg li{margin:0 0 8px}#dlg ul{padding-left:20px;margin:0 0 10px}
+#dlg .b{width:100%;min-height:50px;margin-top:8px;background:var(--sky)}
+#dlg .go{background:var(--red);color:#fff}
+@media(max-height:700px){main{max-width:400px}}
+@media(prefers-reduced-motion:no-preference){.pop svg.i{animation:p .35s}@keyframes p{0%{transform:translateY(30%) scale(.3)}70%{transform:translateY(-12%) scale(1.15)}}.no{animation:n .3s}@keyframes n{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Good Nose<small id="sub"></small></h1><button class="b" id="mode"></button><button class="b" id="help">Rules</button></header>
+<div id="stat"><span id="left"></span><span id="treats"></span></div>
+<div id="yard"><div id="g" role="group" aria-label="Backyard"></div></div>
+<p id="say" aria-live="polite"></p>
+<div id="tools"><button class="b" id="dig">Dig</button><button class="b" id="mark">Mark ✕</button><button class="b" id="hint">Hint</button></div>
+</main>
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dh"><div><h2 id="dh"></h2><div id="dp"></div><button class="b go" id="d1"></button><button class="b" id="d2"></button></div></div>
+<script id="core">
+// ---- pure logic, tested in Node ----
+// v: 1 bone, -1 clear, 0 unknown. A dog is {i,d,n,pup}; a puppy's n is always one off.
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const shuf=(a,R)=>{for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const DX=[0,1,0,-1],DY=[-1,0,1,0];
+function ahead(N,i,d){const o=[];let x=i%N+DX[d],y=(i/N|0)+DY[d];while(x>=0&&y>=0&&x<N&&y<N){o.push(y*N+x);x+=DX[d];y+=DY[d]}return o}
+const near=(N,i)=>[0,1,2,3].map(d=>ahead(N,i,d)[0]).filter(j=>j!==undefined);
+const counts=g=>g.pup?[g.n-1,g.n+1]:[g.n];
+const blank=P=>{const v=Array(P.N*P.N).fill(0);P.dogs.forEach(g=>v[g.i]=-1);return v};
+// One easy step: {cells,val,why,dog}, or {bad:true} if the board cannot work, or null
+function easy(P,v){const N=P.N;let b=0,u=0;
+ for(let i=0;i<v.length;i++){if(!v[i])u++;if(v[i]==1){b++;for(const j of near(N,i))if(v[j]==1)return{bad:true}}}
+ if(b>P.B||b+u<P.B)return{bad:true};
+ for(let i=0;i<v.length;i++)if(v[i]==1){const c=near(N,i).filter(j=>!v[j]);if(c.length)return{cells:c,val:-1,why:'touch',from:i}}
+ for(const g of P.dogs){const L=P.lines.get(g),un=L.filter(i=>!v[i]),have=L.filter(i=>v[i]==1).length,ok=counts(g);let any=0,on=(1<<un.length)-1,off=on;
+  for(let m=0;m<1<<un.length;m++){let k=have,bad=false;for(let a=0;a<un.length;a++)if(m>>a&1){k++;if(a&&m>>(a-1)&1&&Math.abs(un[a]-un[a-1])==Math.abs(L[0]-g.i))bad=true}
+   if(bad||!ok.includes(k))continue;any=1;on&=m;off&=~m}
+  if(!any)return{bad:true,dog:g};
+  if(on)return{cells:un.filter((_,a)=>on>>a&1),val:1,why:'line',dog:g};if(off)return{cells:un.filter((_,a)=>off>>a&1),val:-1,why:'line',dog:g}}
+ if(u&&b==P.B)return{cells:v.map((x,i)=>x?-1:i).filter(i=>i>=0),val:-1,why:'all'};
+ if(u&&b+u==P.B)return{cells:v.map((x,i)=>x?-1:i).filter(i=>i>=0),val:1,why:'rest'};
+ return null}
+function run(P,v){for(;;){const s=easy(P,v);if(!s)return null;if(s.bad)return s;s.cells.forEach(i=>v[i]=s.val)}}
+// Easy step first; otherwise suppose a square is a bone (or clear) and look for a contradiction
+function step(P,v){const s=easy(P,v);if(s)return s;
+ for(const val of[1,-1])for(let i=0;i<v.length;i++)if(!v[i]){const w=v.slice();w[i]=val;const r=run(P,w);if(r)return{cells:[i],val:-val,why:'if',dog:r.dog}}
+ return null}
+function solve(P){const v=blank(P);let hard=0,steps=0;for(;;){const s=step(P,v);if(!s)break;if(s.bad)return null;steps++;if(s.why=='if')hard++;s.cells.forEach(i=>v[i]=s.val)}
+ return v.includes(0)?null:{v,hard,steps}}
+const prep=P=>{P.lines=new Map(P.dogs.map(g=>[g,ahead(P.N,g.i,g.d)]));return P};
+// lo..hi: how many "suppose" steps the puzzle needs
+function make(seed,{N,B,pups,lo,hi}){const R=rng(seed);let last=null;
+ for(let t=0;t<400;t++){const bone=new Set;for(const i of shuf([...Array(N*N).keys()],R)){if(bone.size==B)break;if(!near(N,i).some(j=>bone.has(j)))bone.add(i)}
+  const cand=shuf([...Array(N*N).keys()].filter(i=>!bone.has(i)),R).slice(0,Math.round(N*N*.42));
+  let k=0;const dogs=cand.map(i=>{const ds=shuf([0,1,2,3].filter(d=>ahead(N,i,d).length>1),R),d=ds.find(d=>ahead(N,i,d).some(j=>bone.has(j)))??ds[0],c=ahead(N,i,d).filter(j=>bone.has(j)).length,pup=k++<pups+2;return{i,d,n:pup?(c&&R()<.5?c-1:c+1):c,pup}});
+  let P=prep({N,B,dogs});if(!solve(P))continue;
+  // drop dogs that are not needed, grown dogs first
+  for(const g of[...dogs.filter(g=>!g.pup),...dogs.filter(g=>g.pup)]){if(g.pup&&P.dogs.filter(x=>x.pup).length<=pups)continue;const Q=prep({N,B,dogs:P.dogs.filter(x=>x!=g)}),s=solve(Q);if(s&&s.hard<=hi)P=Q}
+  const s=solve(P);if(P.dogs.filter(g=>g.pup).length!=pups)continue;
+  P.dogs.sort((a,b)=>a.i-b.i);P.sol=[...bone];P.hard=s.hard;P.tries=t+1;last=P;if(s.hard>=lo&&s.hard<=hi)return P}
+ return last}
+const spec=L=>L<1?{N:4,B:3,pups:0,lo:0,hi:0}:L<3?{N:5,B:4,pups:0,lo:0,hi:0}:L<6?{N:5,B:5,pups:1,lo:0,hi:0}:L<12?{N:6,B:6,pups:2,lo:0,hi:1}:L<20?{N:6,B:7,pups:3,lo:1,hi:3}:L%5==4?{N:6,B:7,pups:2,lo:0,hi:1}:{N:7,B:9,pups:4,lo:1,hi:5};
+const DAILY={N:6,B:7,pups:3,lo:1,hi:3};
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),NAMES='Biscuit Waffles Moose Pickle Hank Olive Gus Peanut Ziggy Maple Otis Clover Rufus Tater Nala Bruno Fig Dolly Scout Beans Juno Murphy Pepper Walter'.split(' ');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('gn_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gn_'+k,JSON.stringify(v))}catch{}}};
+const now=new Date,day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5),no=day-20812;
+let yard=store.get('yard',0),tool='dig',AC,G;
+const tone=(f,d=.12,at=0,type='triangle',v=.12)=>{try{AC??=new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch{}};
+const say=t=>$('say').textContent=t,pl=(n,w)=>`${n} ${w}${n==1?'':'s'}`;
+// coat, ears, patch
+const COAT=[['#c98a4b','#8a5427'],['#f3ead9','#b98a5a'],['#4a4350','#2c2733'],['#e2b36b','#b67a34'],['#8d6a53','#5f4433'],['#d9d4cd','#77716c']];
+function dogSVG(g){const[c,e]=COAT[(g.i*7+g.d)%6],p=g.pup;return`<svg viewBox="0 0 100 100"><g transform="rotate(${g.d*90} 50 50) ${p?'translate(9 12) scale(.82)':''}"><path d="M50 82Q46 93 56 97" stroke="${e}" stroke-width="7" fill="none" stroke-linecap="round"/><ellipse cx="50" cy="60" rx="25" ry="29" fill="${c}"/><ellipse cx="50" cy="26" rx="19" ry="18" fill="${c}"/><ellipse cx="50" cy="10" rx="9.5" ry="9" fill="${c}"/><ellipse cx="50" cy="4.5" rx="5" ry="3.8" fill="#1d1a20"/><ellipse cx="31" cy="29" rx="${p?9:7}" ry="14" transform="rotate(18 31 29)" fill="${e}"/><ellipse cx="69" cy="29" rx="${p?9:7}" ry="14" transform="rotate(-18 69 29)" fill="${e}"/><circle cx="43" cy="19" r="2.8" fill="#1d1a20"/><circle cx="57" cy="19" r="2.8" fill="#1d1a20"/><path d="M33 40Q50 48 67 40" stroke="${p?'#e87aa0':'#cf2e36'}" stroke-width="6" fill="none" stroke-linecap="round"/></g></svg>`}
+const hole='<ellipse cx="50" cy="60" rx="35" ry="24" fill="#7a4f2e"/><ellipse cx="50" cy="63" rx="27" ry="16" fill="#54331b"/>';
+const BONE=`<svg viewBox="0 0 100 100">${hole}</svg><svg class="i" viewBox="0 0 100 100"><g transform="rotate(-28 50 48)" fill="#fffaf0" stroke="#1f2f49" stroke-width="3"><path d="M30 41a9 9 0 1 0-9 7 9 9 0 1 0 9 7H70a9 9 0 1 0 9-7 9 9 0 1 0-9-7Z"/></g></svg>`;
+const HOLE=`<svg viewBox="0 0 100 100">${hole}</svg>`,EX='<svg viewBox="0 0 100 100"><path d="M37 37L63 63M63 37L37 63" stroke="#2f5c22" stroke-width="8" stroke-linecap="round"/></svg>';
+const nm=i=>`row ${(i/G.P.N|0)+1}, column ${i%G.P.N+1}`;
+function start(daily){const P=daily?make(day*101+7,DAILY):make(yard*733+11,spec(yard)),n=P.N*P.N;
+ G={P,daily,s:Array(n).fill(0),miss:0,hints:0,over:0,lit:[],hot:[],bone:new Set(P.sol),dog:new Map(P.dogs.map((g,k)=>[g.i,g]))};
+ const nn=shuf(NAMES.slice(),rng(daily?day:yard+500));P.dogs.forEach((g,k)=>g.name=nn[k%nn.length]);
+ const sv=daily&&store.get('today',null);if(sv&&sv.day==day){G.s=sv.s;G.miss=sv.miss;G.hints=sv.hints;G.over=sv.over}
+ $('g').style.gridTemplateColumns=`repeat(${P.N},1fr)`;$('g').innerHTML='';
+ for(let i=0;i<n;i++){const b=document.createElement('button');b.className='c'+((i/P.N|0)+i%P.N&1?' a':'');b.dataset.i=i;$('g').append(b)}
+ $('dlg').classList.remove('on');paint();
+ if(G.over)finish(true);else say(P.dogs.some(g=>g.pup)?'Tap a dog to see where it is sniffing. Puppies wear dashed pink tags.':'Tap a dog to see where it is sniffing.')}
+const found=()=>G.P.sol.filter(i=>G.s[i]==1).length;
+// s: 0 untouched, 1 bone dug up, 2 empty hole, 3 marked clear, 4 bone shown after losing
+function paint(){const P=G.P;[...$('g').children].forEach((b,i)=>{const g=G.dog.get(i),s=G.s[i];b.classList.toggle('lit',G.lit.includes(i));b.classList.toggle('hot',G.hot.includes(i));
+  if(g){const L=P.lines.get(g),ok=!g.pup&&L.filter(j=>G.s[j]==1).length==g.n;b.classList.toggle('pup',g.pup);b.classList.toggle('done',ok);if(!b.firstChild)b.innerHTML=dogSVG(g)+`<span class="tag">${g.n}</span>`;b.setAttribute('aria-label',`${g.name}, ${g.pup?'puppy':'dog'}, tag ${g.n}, facing ${['up','right','down','left'][g.d]}, ${nm(i)}`);return}
+  if(b.dataset.s!=s){b.dataset.s=s;b.innerHTML=s==1||s==4?BONE:s==2?HOLE:s==3?EX:'';b.style.opacity=s==4?.6:1}
+  b.setAttribute('aria-label',nm(i)+', '+['grass','bone','empty hole','marked clear','missed bone'][s])});
+ $('left').textContent=`${pl(P.B-found(),'bone')} left`;$('treats').textContent=`Treats: ${'●'.repeat(3-G.miss)}${'○'.repeat(G.miss)}`;$('treats').setAttribute('aria-label',pl(3-G.miss,'treat')+' left');
+ $('sub').textContent=G.daily?`Daily No. ${no}`:`Yard ${yard+1}`;$('mode').textContent=G.daily?'Yards':'Daily';
+ for(const t of['dig','mark']){$(t).classList.toggle('on',tool==t);$(t).setAttribute('aria-pressed',tool==t)}$('hint').disabled=!!G.over;
+ if(G.daily)store.set('today',{day,s:G.s,miss:G.miss,hints:G.hints,over:G.over})}
+const speak=g=>g.pup?`${g.name} is a puppy, always off by one. The tag says ${g.n}, so it is really ${counts(g).filter(x=>x>=0).join(' or ')}.`:g.n?`${g.name} smells ${pl(g.n,'bone')} in this direction.`:`${g.name} smells nothing in this direction.`;
+function act(i,t){if(G.over)return;const g=G.dog.get(i);if(g){G.lit=G.P.lines.get(g);G.hot=[];say(speak(g));tone(g.pup?620:340,.09);paint();return}
+ const s=G.s[i];if(s==1||s==2)return;G.hot=[];
+ if(t=='mark'){G.s[i]=s==3?0:3;tone(s==3?300:420,.05);paint();return}
+ if(s==3){say('You marked that square as clear. Remove the ✕ first if you want to dig.');return}
+ const b=$('g').children[i];
+ if(G.bone.has(i)){G.s[i]=1;near(G.P.N,i).forEach(j=>{if(!G.s[j]&&!G.dog.has(j))G.s[j]=3});tone(523,.12);tone(784,.2,.1);b.classList.add('pop');say('A bone! The squares beside it must be clear.');if(found()==G.P.B)G.over=1}
+ else{G.s[i]=2;G.miss++;tone(140,.2,0,'square',.05);b.classList.add('no');say(`Nothing there. ${pl(3-G.miss,'treat')} left.`);if(G.miss==3){G.over=2;G.P.sol.forEach(j=>{if(G.s[j]!=1)G.s[j]=4})}}
+ paint();if(G.over)finish()}
+function hint(){if(G.over)return;const P=G.P,v=blank(P);const wrong=G.s.findIndex((s,i)=>s==3&&G.bone.has(i));G.hints++;
+ if(wrong>=0){G.hot=[wrong];G.lit=[];say('One of your ✕ marks is hiding a bone. It is the highlighted square.');paint();return}
+ G.s.forEach((s,i)=>{if(s==1)v[i]=1;if(s==2||s==3)v[i]=-1});const h=step(P,v);if(!h||h.bad)return;G.hot=h.cells;G.lit=h.dog?P.lines.get(h.dog):[];const one=h.cells.length==1,it=one?'the highlighted square':'the highlighted squares',is=h.val==1?(one?'is a bone':'are bones'):(one?'is clear':'are clear');
+ say({touch:`Bones are never side by side, so ${it} ${is}.`,line:`Look along ${h.dog?.name}'s nose. However you place the bones, ${it} ${is}.`,all:`Every bone is accounted for, so ${it} ${is}.`,rest:`Only as many squares as bones remain, so ${it} ${is}.`,if:`Suppose the highlighted square were ${h.val==1?'clear':'a bone'}. ${h.dog?h.dog.name+"'s tag could not work":'The yard could not work'}, so it ${is}.`}[h.why]);paint()}
+let paintTo=null;
+$('g').addEventListener('pointerdown',e=>{const b=e.target.closest('.c');if(!b||e.button)return;const i=+b.dataset.i;G.ptr=true;if(tool=='mark'&&!G.dog.has(i)&&!G.over&&(G.s[i]==0||G.s[i]==3)){paintTo=G.s[i]==3?0:3}act(i,tool);try{b.releasePointerCapture(e.pointerId)}catch{}});
+$('g').addEventListener('pointermove',e=>{if(paintTo===null||!e.buttons)return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.c');if(!b)return;const i=+b.dataset.i;if(!G.dog.has(i)&&(G.s[i]==0||G.s[i]==3)&&G.s[i]!=paintTo){G.s[i]=paintTo;tone(420,.04);paint()}});
+addEventListener('pointerup',()=>paintTo=null);addEventListener('pointercancel',()=>paintTo=null);
+$('g').addEventListener('click',e=>{const b=e.target.closest('.c');if(b&&e.detail==0)act(+b.dataset.i,tool)}); // keyboard
+$('g').addEventListener('contextmenu',e=>{e.preventDefault();const b=e.target.closest('.c');if(b&&!G.dog.has(+b.dataset.i))act(+b.dataset.i,'mark')});
+$('g').addEventListener('keydown',e=>{const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key),i=+e.target.dataset?.i;if(d<0||isNaN(i))return;e.preventDefault();const j=ahead(G.P.N,i,d)[0];if(j!==undefined)$('g').children[j].focus()});
+function dlg(h,html,a,fa,b,fb){$('dh').textContent=h;$('dp').innerHTML=html;$('d1').textContent=a;$('d1').onclick=()=>{$('dlg').classList.remove('on');fa()};$('d2').style.display=b?'':'none';$('d2').textContent=b||'';$('d2').onclick=fb;$('dlg').classList.add('on');$('d1').focus({preventScroll:true})}
+function finish(again){const win=G.over==1,me=G;if(!again){if(win)[523,659,784,1047].forEach((f,k)=>tone(f,.25,.25+k*.1));
+  if(G.daily){const t=store.get('streak',{day:0,n:0});store.set('streak',{day,n:win?(t.day==day-1?t.n:0)+1:0})}else if(win)store.set('yard',yard+1)}
+ const st=store.get('streak',{n:0}).n,res=`${win?'All '+G.P.B+' bones found':'Out of treats'}, ${pl(G.miss,'wrong dig')}, ${pl(G.hints,'hint')}.`;
+ say(win?'Every bone found. Good dogs, all of them.':'Out of treats. The faded bones are the ones you missed.');
+ setTimeout(()=>{if(me!=G)return;const h=win?'Good dog!':'Out of treats';
+  if(G.daily)dlg(h,`<p>${res}</p><p>${win?`Streak: ${pl(st,'day')}. `:''}A new yard opens at midnight.</p>`,'Copy result',async()=>{const t=`Good Nose No. ${no}\n${win?'🦴'.repeat(G.P.B):'Out of treats'}\nWrong digs: ${G.miss} · Hints: ${G.hints}`;try{await navigator.clipboard.writeText(t);say('Result copied.')}catch{say(t)}},'Play the yards',()=>start(false));
+  else if(win)dlg(h,`<p>${res}</p>`,'Next yard',()=>{yard=store.get('yard',yard+1);if(yard<=me.y)yard=me.y+1;start(false)},'',null);
+  else dlg(h,`<p>${res} Same yard, fresh treats?</p>`,'Try again',()=>start(false),'',null)},again?0:900);me.y=yard}
+const rules=()=>dlg('How to play','<ul><li>Bones are buried in the grass. Dig them all up.</li><li>Each dog’s tag says how many bones it smells <b>straight ahead</b>, all the way to the fence.</li><li><b>Puppies</b> wear dashed pink tags. They are always off by exactly one.</li><li>Two bones are never side by side. Diagonal is fine.</li><li>A wrong dig costs a treat. You have three.</li></ul><p>You never need to guess.</p>','Got it',()=>store.set('seen',1));
+$('dig').onclick=()=>{tool='dig';paint()};$('mark').onclick=()=>{tool='mark';paint()};$('hint').onclick=hint;$('help').onclick=rules;$('mode').onclick=()=>start(!G.daily);
+start(store.get('seen',0)?true:false);if(!store.get('seen'))rules();
+window.__game={get G(){return G},start,act,hint,setYard(n){yard=n;start(false)}};
+}
+</script>
+</body></html>

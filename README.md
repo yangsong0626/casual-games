@@ -1,6 +1,6 @@
 # Casual Games · 休闲小游戏
 
-Five small browser puzzles. Each is one self-contained HTML file with no build step: open it and play. 每个游戏都是一个 HTML 文件，直接打开就能玩。
+Six small browser puzzles. Each is one self-contained HTML file with no build step: open it and play. 每个游戏都是一个 HTML 文件，直接打开就能玩。
 
 **Play / 在线玩: https://yangsong0626.github.io/casual-games/**
 
@@ -17,6 +17,7 @@ Five small browser puzzles. Each is one self-contained HTML file with no build s
 | Game | How it plays |
 |---|---|
 | [Doubleheader](en/doubleheader.html) | Daily word puzzle: couple ten cars into two chains of compound words |
+| [Good Nose](en/good-nose.html) | Daily logic puzzle: dogs point at buried bones, and puppies are always off by one |
 | [Clear Skies](en/clear-skies.html) | Launch comets in the right order to uncover a constellation |
 
 ## Run and test
@@ -35,6 +36,14 @@ node menu.test.mjs
 
 ```bash
 node en/test.mjs
+```
+
+```bash
+node en/good-nose.test.mjs yards 0 60
+```
+
+```bash
+node en/good-nose.test.mjs daily 0 366
 ```
 
 The tests load each game's own logic and check that generated levels can be solved. Web fonts come from Google Fonts; offline, the games fall back to system fonts.

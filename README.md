@@ -1,6 +1,6 @@
 # Casual Games · 休闲小游戏
 
-Four small browser puzzles. Each is one self-contained HTML file with no build step: open it and play. 每个游戏都是一个 HTML 文件，直接打开就能玩。
+Five small browser puzzles. Each is one self-contained HTML file with no build step: open it and play. 每个游戏都是一个 HTML 文件，直接打开就能玩。
 
 **Play / 在线玩: https://yangsong0626.github.io/casual-games/**
 
@@ -8,6 +8,7 @@ Four small browser puzzles. Each is one self-contained HTML file with no build s
 
 | 游戏 | 玩法 |
 |---|---|
+| [虫虫点菜](menu.html) | 画出虫虫的路线，按菜单顺序吃光一桌菜 |
 | [一窗光](light.html) | 摆玻璃片，填满一行或一列就点亮背后的彩窗 |
 | [谁是狐狸](fox.html) | 每日推理：人说真话，狐狸说假话 |
 
@@ -26,6 +27,10 @@ python3 -m http.server 8741
 
 ```bash
 node test.mjs
+```
+
+```bash
+node menu.test.mjs
 ```
 
 ```bash

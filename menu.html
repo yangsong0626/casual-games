@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>虫虫点菜</title>
+<meta name="claude:search" content="虫虫点菜 is a path-drawing puzzle in Chinese. Every caterpillar has an order ticket; draw its route across the table so it eats the dishes in exactly that order, and empty the whole table. Teal diner tiles, cream plates and paper order tickets.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:16px/1.4 "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif;color:#fff8e6;background:#17695f conic-gradient(#1d776b 25%,#17695f 0 50%,#1d776b 0 75%,#17695f 0) 0 0/64px 64px;display:flex;justify-content:center;overflow:hidden}
+main{position:relative;height:100%;width:100%;max-width:520px;display:flex;flex-direction:column;padding:8px 10px}
+header,footer{display:flex;align-items:center;gap:8px}
+h1{font-size:23px;font-weight:400;margin:0;flex:1;line-height:1.1}
+h1 small{display:block;font-size:14px;color:#ffd977}
+button{font:inherit;border:0;border-radius:10px;background:#fff8e6;color:#3a2a1e;min-height:44px;min-width:44px;padding:0 13px;box-shadow:0 3px 0 #0c433c;cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #0c433c}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #ffd977;outline-offset:2px}
+footer button{flex:1}
+#say{min-height:24px;margin:6px 0 0;text-align:center;font-size:17px}
+#wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none;cursor:pointer}
+#undo.hot{background:#ffd23f}
+#dlg{position:absolute;inset:0;background:#0c433ccc;display:none;align-items:center;justify-content:center;padding:20px;z-index:2}
+#dlg.on{display:flex}
+#dlg>div{background:#fff8e6;color:#3a2a1e;border-radius:6px;border-top:10px solid #e2492f;padding:24px 22px;max-width:350px;width:100%;text-align:center}
+#dlg h2{font-size:32px;font-weight:400;margin:0 0 6px;line-height:1.1}
+#dlg p{margin:0 0 16px}
+#dlg button{width:100%;min-height:50px;background:#e2492f;color:#fff;box-shadow:0 4px 0 #9c2c18}
+</style>
+</head>
+<body>
+<main>
+<header><h1>虫虫点菜<small id="sub"></small></h1><button id="snd">有声</button><button id="help">玩法</button></header>
+<p id="say" aria-live="polite"></p>
+<div id="wrap"><canvas id="c" aria-label="游戏画面：先选一张菜单，再从桌边画出虫虫的路线"></canvas></div>
+<footer><button id="undo">退一步</button><button id="hint">提示</button><button id="re">重来</button></footer>
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dh"><div><h2 id="dh"></h2><p id="dp"></p><button id="d1"></button></div></div>
+</main>
+<script id="core">
+// ---- 纯逻辑：可在 Node 里单测 ----
+// 盘面 g：字母=菜，''=空盘（可以爬过），'#'=没有盘子（不能走）
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const FOOD='rybgom';
+function grid(w,h){const nb=[];for(let i=0;i<w*h;i++){const x=i%w,y=i/w|0,a=[];if(x)a.push(i-1);if(x<w-1)a.push(i+1);if(y)a.push(i-w);if(y<h-1)a.push(i+w);nb.push(a)}return nb}
+const edge=(lv,i)=>lv.g[i]!='#'&&(lv.nb[i].length<4||lv.nb[i].some(j=>lv.g[j]=='#'));
+const shuf=(a,R)=>{for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+// 给一张菜单找一条路线；full=false 表示没搜完
+function route(lv,g,menu,R,cap){
+ let left=cap;const on=new Set,p=[];
+ // 下一道菜从这里还够得着吗
+ const near=(i,c)=>{const seen=new Set([i]);let q=[i];for(let d=1;q.length;d++){const n=[];for(const a of q)for(const j of lv.nb[a])if(!seen.has(j)&&!on.has(j)&&g[j]!='#'){if(g[j]==c)return d;seen.add(j);if(!g[j])n.push(j)}q=n}return 0};
+ const wild=R()<.5?0:5; // 一半时候抄近路，一半时候绕着走
+ const go=(i,k)=>{if(left--<=0)return false;const v=g[i];if(v=='#'||on.has(i))return false;if(v){if(v!=menu[k])return false;k++}
+  p.push(i);on.add(i);if(k==menu.length)return true;if(!near(i,menu[k])){p.pop();on.delete(i);return false}
+  const ns=lv.nb[i].filter(j=>g[j]!='#'&&!on.has(j)&&(!g[j]||g[j]==menu[k])).map(j=>[g[j]?R()-9:(near(j,menu[k])||99)+R()*(wild+1),j]).filter(a=>a[0]<90).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+  for(const j of ns)if(go(j,k))return true;
+  p.pop();on.delete(i);return false};
+ const st=shuf(lv.edges.slice(),R).sort((a,b)=>(g[b]==menu[0])-(g[a]==menu[0]));
+ for(const i of st)if(go(i,0))return{p,full:true};
+ return{p:null,full:left>0}}
+// 剩下的菜单是不是都走不通：先看一遍，再换几种顺序各找一次。找遍了才算确定，否则只是“好像”
+function stuck(lv,g,rest,R){for(const w of rest)for(let t=0;t<24;t++){const r=route(lv,g,lv.menus[w],R,1500);if(r.p)return false;if(r.full)break}return true}
+const eat=(g,p)=>p.forEach(i=>g[i]='');
+// 随手乱走的玩家；走通了返回每一步
+function bot(lv,g0,rest0,R,cap=500){const g=g0.slice(),rest=rest0.slice(),out=[];
+ while(rest.length){let ok=false;for(const w of shuf(rest.slice(),R)){const r=route(lv,g,lv.menus[w],R,cap);if(r.p){eat(g,r.p);out.push({w,p:r.p});rest.splice(rest.indexOf(w),1);ok=true;break}}
+  if(!ok)return null}
+ return out}
+const spec=L=>{const s=[[3,3,2],[4,3,3],[4,4,3],[5,4,3],[5,5,3],[5,5,4],[6,5,4],[6,6,4],[6,6,5],[6,7,5]],i=L<4?L:Math.min(9,4+((L-4)/3|0)),[w,h,c]=s[i];
+ return{w,h,c,cut:L>5&&L%3==0?2+L%4:0,goal:L<1?1:L<2?.85:Math.max(.06,.62-L*.045)+(L%5==4?.2:0)}};
+function build(sp,R){const{w,h,c}=sp,nb=grid(w,h),g=Array(w*h).fill('?');
+ for(let k=0;k<sp.cut;k++){const cs=[0,w-1,w*(h-1),w*h-1,(w>>1),w*(h-1)+(w>>1)];g[cs[R()*cs.length|0]]='#'}
+ const lv={w,h,nb,g:g.slice()};lv.edges=g.map((_,i)=>i).filter(i=>edge(lv,i));
+ const cur=g.slice(),sol=[],mx=Math.min(7,3+w-2);let left=cur.filter(v=>v=='?').length;
+ while(left){if(sol.length==8)return null;let want=Math.min(left,3+(R()*(mx-2)|0));if(left-want<3&&left<=mx)want=left;if(left-want>0&&left-want<3)want=Math.max(3,left-3);
+  // 随机爬行，优先吃，也允许穿过空盘
+  let got=null;for(let t=0;t<30&&!got;t++){let i=lv.edges[R()*lv.edges.length|0],p=[i],on=new Set(p),n=cur[i]=='?'?1:0;
+   while(n<want&&p.length<18){const o=nb[i].filter(j=>cur[j]!='#'&&!on.has(j));if(!o.length)break;const f=o.filter(j=>cur[j]=='?'),q=f.length&&R()<.92?f:o;i=q[R()*q.length|0];p.push(i);on.add(i);if(cur[i]=='?')n++}
+   if(n==want){while(cur[p[0]]!='?'&&lv.edges.includes(p[1]))p.shift();got=p}}
+  if(!got)return null;
+  const cells=got.filter(i=>cur[i]=='?'),m=[];const ml=1+(R()*Math.min(3,c)|0);const cs=shuf([...FOOD.slice(0,c)],R);
+  const mo=ml==1?[cs[0]]:ml==2?[cs[0],cs[1]]:R()<.5||c<3?[cs[0],cs[0],cs[1]]:[cs[0],cs[1],cs[2]];
+  cells.forEach((i,k)=>{m.push(mo[k%mo.length]);lv.g[i]=m[k]});eat(cur,got);left-=want;sol.push({p:got,m})}
+ if(new Set(lv.g.filter(v=>v!='#')).size<Math.min(c,2))return null;
+ const ord=shuf(sol.map((_,i)=>i),R);lv.menus=ord.map(i=>sol[i].m);lv.sol=sol.map((s,i)=>({w:ord.indexOf(i),p:s.p}));return lv}
+// 前 60 关的种子是 menu.pick.mjs 离线挑的（按乱走胜率排难度）；之后随机生成
+const SEEDS=[1,1033,2482,3182,4020,5423,6003,7197,8719,9028,10351,11199,12142,13259,14002,15068,16191,17263,18145,19121,20102,21191,22186,23134,24121,25147,26485,27081,28210,29033,30202,31343,32418,33110,34117,35081,36144,37148,38070,39035,40397,41024,42210,43054,44083,45029,46452,47067,48063,49068,50271,51036,52045,53276,54005,55356,56057,57016,58110,59034];
+function make(L){if(SEEDS[L])return build(spec(L),rng(SEEDS[L]));
+ for(let s=L*1000+1;;s++){const lv=build(spec(L),rng(s));if(lv)return lv}}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),X=cv.getContext('2d'),W=400,H=640;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('menu_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('menu_'+k,JSON.stringify(v))}catch{}}};
+let level=store.get('level',0),mute=store.get('mute',false),AC,S;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function tone(f,d=.09,type='sine',v=.12,at=0){if(mute)return;try{AC??=new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch{}}
+const chord=a=>a.forEach((f,i)=>tone(f,.28,'triangle',.13,i*.09));
+const NAME={r:'草莓',y:'柠檬',b:'蓝莓',g:'青菜',o:'胡萝卜',m:'蘑菇'},SKIN=['#ff9f43','#8fd14f','#5cc8e8','#f78fb3','#c9a0f5','#ffd23f','#6fdcb0','#f2785c'];
+const say=t=>$('say').textContent=t;
+function start(L){const lv=make(L);S={lv,g:lv.g.slice(),rest:lv.menus.map((_,i)=>i),sel:0,path:[],moves:[],fly:[],pop:[],ghost:null,bad:0,over:false,t:0};
+ S.c=Math.min(352/lv.w,372/lv.h,78);S.x=(W-S.c*lv.w)/2;S.y=8+(372-S.c*lv.h)/2;$('sub').textContent=`第 ${L+1} 关`;$('dlg').classList.remove('on');tell();ui()}
+const menu=()=>S.lv.menus[S.sel],eaten=()=>S.path.filter(i=>S.g[i]).length;
+function ui(){$('undo').disabled=S.over||!S.moves.length&&!S.path.length;$('hint').disabled=S.over;$('undo').classList.toggle('hot',!!S.dead&&!S.over)}
+function tell(){if(S.over)return;const k=eaten();say(S.dead?'剩下的菜单好像走不通了，退一步试试':k?`下一口要吃${NAME[menu()[k]]}`:`从桌边开始画，第一口吃${NAME[menu()[0]]}`)}
+function bad(t){S.bad=1;tone(150,.12,'square',.05);say(t)}
+// 路线往 i 走一格；能走返回 true
+function can(i){const v=S.g[i];if(v=='#'||v===undefined||S.path.includes(i))return false;return !v||v==menu()[eaten()]}
+function add(i){if(!can(i))return false;S.path.push(i);if(S.g[i])tone(420+eaten()*50,.07);S.ghostOff=0;if(eaten()==menu().length)commit();else tell();ui();return true}
+function extend(i){const p=S.path,l=p[p.length-1],q=p.indexOf(i);if(i==l||S.over)return;if(q>=0){p.length=q+1;tell();ui();return}
+ const nb=S.lv.nb;if(nb[l].includes(i)){if(!add(i))bad(S.g[i]=='#'?'这里没有盘子':`这一口要吃${NAME[menu()[eaten()]]}，不是${NAME[S.g[i]]}`);return}
+ const m=nb[l].find(j=>nb[j].includes(i)&&can(j)&&!S.g[j])??nb[l].find(j=>nb[j].includes(i)&&can(j));if(m!==undefined){add(m);if(S.path.length&&S.path[S.path.length-1]==m)add(i)}}
+function commit(){const w=S.sel,p=S.path;S.moves.push({w,p,g:S.g.slice()});p.forEach((i,k)=>S.pop.push({i,t:-k*.06}));eat(S.g,p);const[a,b]=xy(p[p.length-1]);S.fly.push({x:a,y:b,c:SKIN[w],t:0,v:w%3-1});
+ const n=S.plan&&S.plan[0];S.plan=n&&n.w==w&&n.p.every(i=>!S.g[i])?S.plan.slice(1):null;S.path=[];S.ghost=null;S.rest=S.rest.filter(x=>x!=w);S.drag=false;chord([660,880,1100]);
+ if(!S.rest.length){S.over=true;ui();win();return}
+ S.sel=S.rest.find(x=>x>w)??S.rest[0];check();tell()}
+function check(){const R=rng(S.moves.length+3);S.dead=stuck(S.lv,S.g,S.rest,R);ui()}
+function undo(){if(S.over)return;S.ghost=null;if(!S.path.length)S.plan=null;if(S.path.length)S.path=[];else{const m=S.moves.pop();if(!m)return;S.g=m.g;S.rest=[...S.rest,m.w].sort((a,b)=>a-b);S.sel=m.w;check()}tone(260,.1,'triangle');tell();ui()}
+function hint(){if(S.over)return;S.path=[];let r=S.plan,back=0;const R=rng(S.moves.length*31+7);
+ for(;!r;){for(let t=0;t<40&&!r;t++)r=bot(S.lv,S.g,S.rest,R,400);if(!r&&!S.moves.length)r=S.lv.sol;if(r)break;const m=S.moves.pop();S.g=m.g;S.rest=[...S.rest,m.w].sort((a,b)=>a-b);back++}
+ S.dead=false;S.plan=r;S.sel=r[0].w;S.ghost=r[0].p;say(back?`前面走岔了，替你退了 ${back} 步，照虚线画`:'照虚线画，从圆圈开始');ui()}
+const xy=i=>[S.x+(i%S.lv.w+.5)*S.c,S.y+((i/S.lv.w|0)+.5)*S.c];
+const cell=(x,y)=>{const a=Math.floor((x-S.x)/S.c),b=Math.floor((y-S.y)/S.c);return a<0||b<0||a>=S.lv.w||b>=S.lv.h?-1:b*S.lv.w+a};
+const card=i=>[8+(i%2)*196,398+(i>>1)*60,188,53];
+let lx,ly;
+function down(x,y){if(S.over)return;
+ for(const w of S.rest){const[a,b,c,d]=card(w);if(x>a&&x<a+c&&y>b-3&&y<b+d+4){if(w!=S.sel){S.sel=w;S.path=[];S.ghost=null}tone(330,.06,'triangle');tell();ui();return}}
+ const i=cell(x,y);if(i<0)return;lx=x;ly=y;const p=S.path;
+ if(p.length&&(p.includes(i)||S.lv.nb[p[p.length-1]].includes(i)&&can(i))){S.drag=true;extend(i);return}
+ if(S.g[i]=='#')return;if(!S.lv.edges.includes(i))return bad('虫虫要从桌边爬上来');
+ S.path=[];if(add(i))S.drag=!!S.path.length;else bad(`第一口要吃${NAME[menu()[0]]}`);ui()}
+function move(x,y){if(!S.drag||S.over)return;const n=Math.max(1,Math.ceil(Math.hypot(x-lx,y-ly)/(S.c/5)));
+ for(let k=1;k<=n&&S.drag;k++){const a=lx+(x-lx)*k/n,b=ly+(y-ly)*k/n,i=cell(a,b);if(i<0||i==S.at)continue;const[u,v]=xy(i);if(Math.max(Math.abs(a-u),Math.abs(b-v))>S.c*.4)continue;S.at=i;extend(i)}lx=x;ly=y}
+const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch{}S.at=-1;down(...at(e))});cv.addEventListener('pointermove',e=>move(...at(e)));
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>S.drag=false);
+// 画
+const circ=(x,y,r,c)=>{X.fillStyle=c;X.beginPath();X.arc(x,y,r,0,7);X.fill()},el=(x,y,a,b,r,c)=>{X.fillStyle=c;X.beginPath();X.ellipse(x,y,a,b,r,0,7);X.fill()};
+const shape=(c,f)=>{X.fillStyle=c;X.beginPath();f();X.fill()};
+function food(v,x,y,r){X.save();X.translate(x,y);X.scale(r/20,r/20);
+ if(v=='r'){shape('#e2342d',()=>{X.moveTo(0,18);X.bezierCurveTo(-22,4,-18,-12,0,-9);X.bezierCurveTo(18,-12,22,4,0,18)});for(const[a,b]of[[-7,-2],[1,1],[8,-2],[-3,8],[5,8]])el(a,b,1.3,2,0,'#ffe08a');for(const a of[-.9,0,.9]){X.save();X.translate(0,-9);X.rotate(a);el(0,-4,3,6,0,'#3f9b3c');X.restore()}}
+ if(v=='y'){el(0,0,17,12.5,-.5,'#ffc814');el(14,-8,5,3.5,-.5,'#ffc814');el(-14,8,4,3,-.5,'#ffc814');el(-5,-4,5,2,-.5,'#fff0a3')}
+ if(v=='b'){circ(0,1,15,'#3f5fc4');circ(0,-3,6.5,'#2a3f8f');for(let k=0;k<5;k++){const a=k*1.257-1.57;circ(Math.cos(a)*6,-3+Math.sin(a)*6,2.2,'#8fa6f0')}}
+ if(v=='g'){el(-6,-5,8,12,-.45,'#4aa83d');el(6,-5,8,12,.45,'#4aa83d');el(0,-7,8,12,0,'#63c450');shape('#f4f8e4',()=>{X.moveTo(-3,-10);X.lineTo(3,-10);X.quadraticCurveTo(10,8,7,17);X.lineTo(-7,17);X.quadraticCurveTo(-10,8,-3,-10)})}
+ if(v=='o'){for(const a of[-.5,0,.5]){X.save();X.translate(0,-9);X.rotate(a);el(0,-5,2.6,7,0,'#3f9b3c');X.restore()}shape('#f5831f',()=>{X.moveTo(0,19);X.quadraticCurveTo(-13,-4,-8,-9);X.quadraticCurveTo(0,-13,8,-9);X.quadraticCurveTo(13,-4,0,19)});X.strokeStyle='#c65f0d';X.lineWidth=1.6;X.beginPath();X.moveTo(-8,-2);X.lineTo(-2,-1);X.moveTo(7,4);X.lineTo(1,5);X.stroke()}
+ if(v=='m'){X.fillStyle='#f3e3c8';X.beginPath();X.roundRect(-6,-1,12,17,5);X.fill();shape('#9b5a3c',()=>{X.moveTo(-17,2);X.bezierCurveTo(-17,-20,17,-20,17,2);X.closePath()});circ(-7,-5,2.8,'#f3e3c8');circ(5,-8,3.2,'#f3e3c8');circ(9,-1,1.8,'#f3e3c8')}
+ X.restore()}
+function face(x,y,r,c){X.strokeStyle='#3a2a1e';X.lineWidth=2;for(const q of[-1,1]){X.beginPath();X.moveTo(x+q*r*.35,y-r*.8);X.quadraticCurveTo(x+q*r*.45,y-r*1.3,x+q*r*.8,y-r*1.3);X.stroke();circ(x+q*r*.8,y-r*1.3,r*.13,'#3a2a1e')}
+ circ(x,y,r,'#3a2a1e');circ(x,y,r-1.8,c);for(const q of[-1,1]){circ(x+q*r*.36,y-r*.12,r*.25,'#fff');circ(x+q*r*.36,y-r*.08,r*.13,'#2a1710')}X.strokeStyle='#3a2a1e';X.lineWidth=1.8;X.beginPath();X.arc(x,y+r*.25,r*.28,.3,2.84);X.stroke()}
+function line(p,c,w,dash){X.strokeStyle=c;X.lineWidth=w;X.lineCap=X.lineJoin='round';X.setLineDash(dash||[]);X.beginPath();p.forEach((i,k)=>{const[a,b]=xy(i);k?X.lineTo(a,b):X.moveTo(a,b)});if(p.length==1)X.lineTo(xy(p[0])[0]+.1,xy(p[0])[1]);X.stroke();X.setLineDash([])}
+function butterfly(f){const t=Math.max(0,f.t),x=f.x+(200-f.x)*t*.3+Math.sin(t*9+f.v)*26,y=f.y-(f.y+60)*t*t-40*t,s=.45+.55*Math.abs(Math.sin(t*26));X.save();X.translate(x,y);X.rotate(f.v*.25);
+ for(const q of[-1,1]){X.save();X.scale(q*s,1);X.strokeStyle='#3a2a1e';X.lineWidth=1.6;el(13,-8,14,11,-.6,f.c);X.stroke();el(10,8,10,8,.6,f.c);X.stroke();X.restore()}el(0,0,3,12,0,'#3a2a1e');X.restore()}
+function draw(){const k=cv.width/W,c=S.c,lv=S.lv;X.setTransform(k,0,0,k,0,0);X.clearRect(0,0,W,H);
+ // 桌面与盘子
+ lv.g.forEach((v,i)=>{if(v=='#')return;const[a,b]=xy(i);X.fillStyle='#0c433c';X.fillRect(a-c/2-6,b-c/2-2,c+12,c+12)});
+ lv.g.forEach((v,i)=>{if(v=='#')return;const[a,b]=xy(i);X.fillStyle='#d99a56';X.fillRect(a-c/2-6,b-c/2-6,c+12,c+12)});
+ lv.g.forEach((v,i)=>{if(v=='#')return;const[a,b]=xy(i),e=!S.g[i];circ(a,b+2,c*.44,e?'#c4854399':'#b87a3c');circ(a,b,c*.44,e?'#e3ab6c':'#fff8e6');if(!e)circ(a,b,c*.35,'#f3e8cd')});
+ S.g.forEach((v,i)=>{if(!v||v=='#'||S.path.includes(i))return;const[a,b]=xy(i);food(v,a,b,c*.3)});
+ for(const f of S.pop){const[a,b]=xy(f.i),t=Math.max(0,f.t);X.globalAlpha=1-t;circ(a,b,c*(.3+.2*t),'#fff8e6');X.globalAlpha=1}
+ if(S.ghost){line(S.ghost,'#17695f',5,[3,11]);const[a,b]=xy(S.ghost[0]);X.strokeStyle='#17695f';X.lineWidth=4;X.beginPath();X.arc(a,b,c*.4,0,7);X.stroke()}
+ if(S.path.length){const p=S.path,s=SKIN[S.sel];line(p,'#3a2a1e',c*.62);line(p,s,c*.62-4);p.forEach((i,j)=>{const[a,b]=xy(i);if(j<p.length-1){circ(a,b,c*.24,'#fff8e6aa');if(S.g[i])food(S.g[i],a,b,c*.17)}});const[a,b]=xy(p[p.length-1]);face(a+Math.sin(S.bad*18)*S.bad*5,b,c*.38,s)}
+ // 菜单
+ lv.menus.forEach((m,w)=>{if(!S.rest.includes(w))return;const[a,b,cw,ch]=card(w),on=w==S.sel;
+  if(on){X.fillStyle='#ffd23f';X.beginPath();X.roundRect(a-4,b-4,cw+8,ch+8,8);X.fill()}
+  X.fillStyle='#fff8e6';X.fillRect(a,b,cw,ch);X.fillStyle=SKIN[w];X.fillRect(a,b,5,ch);face(a+25,b+30,14,SKIN[w]);
+  const st=Math.min(23,132/m.length),n=on?eaten():0;m.forEach((v,j)=>{const x=a+55+j*st;if(on&&j==n)circ(x,b+27,st*.56,'#ffd23f');X.globalAlpha=j<n?.25:1;food(v,x,b+27,st*.43);X.globalAlpha=1})});
+ S.fly.forEach(butterfly)}
+function step(dt){S.t+=dt;S.bad=Math.max(0,S.bad-dt*3);S.pop=S.pop.filter(f=>(f.t+=dt*3)<1);S.fly=S.fly.filter(f=>(f.t+=dt*.7)<1)}
+let last=0;function loop(t){step(Math.min(.04,(t-last)/1000||0));last=t;draw();requestAnimationFrame(loop)}
+function fit(){const b=$('wrap').getBoundingClientRect(),s=Math.min(b.width/W,b.height/H),d=Math.min(3,devicePixelRatio||1);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=W*s*d;cv.height=H*s*d}
+function dlg(h,p,a,fa){$('dh').textContent=h;$('dp').textContent=p;$('d1').textContent=a;$('d1').onclick=()=>{$('dlg').classList.remove('on');fa()};$('dlg').classList.add('on');$('d1').focus({preventScroll:true})}
+function win(){level++;store.set('level',level);say('一桌菜都吃光了');chord([523,659,784,1047,1319]);if(!calm)for(let i=0;i<7;i++)S.fly.push({x:50+i*50,y:380,c:SKIN[i],t:-i*.03,v:i%3-1});const me=S;setTimeout(()=>me==S&&dlg('光盘！',`${me.lv.menus.length} 张菜单全部上齐，虫虫都变成蝴蝶了。`,'下一关',()=>start(level)),1100)}
+const how=()=>dlg('怎么玩','每条虫虫都有一张菜单。选一张，从桌边开始画路线，让它按菜单的顺序一口一口吃。空盘子可以爬过去，但路线不能碰到自己。把整桌菜吃光就过关。','知道了',()=>store.set('seen',1));
+$('undo').onclick=undo;$('hint').onclick=hint;$('re').onclick=()=>start(level);$('help').onclick=how;const ms=()=>$('snd').textContent=mute?'静音':'有声';$('snd').onclick=()=>{mute=!mute;store.set('mute',mute);ms()};ms();
+start(level);new ResizeObserver(fit).observe($('wrap'));fit();requestAnimationFrame(loop);if(!store.get('seen'))how();
+window.__game={get S(){return S},start,step,draw,xy,card};
+}
+</script>
+</body></html>

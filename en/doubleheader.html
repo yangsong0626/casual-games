@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doubleheader</title>
+<meta name="claude:search" content="Doubleheader is a daily word puzzle about compound words. Ten train cars are shuffled together; the player couples them behind two engines so each neighbouring pair makes a word or phrase, such as sun, light, house. Looks like a vintage railway travel poster with two trains climbing side by side.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12343b;--sky:#7cc6c3;--red:#d8412f;--mus:#f2b632;--w:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky);color:var(--ink);font:600 17px/1.4 "Josefin Sans","Avenir Next",sans-serif;min-height:100vh;overflow-x:clip}
+main{max-width:560px;margin:auto;padding:10px 12px 28px;position:relative}
+header{display:flex;gap:8px;align-items:center;position:relative;z-index:1}
+h1{font-size:clamp(25px,7vw,40px);line-height:1.05;margin:0;flex:1;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.b{background:#fff;min-height:44px;padding:3px 12px 0;border-radius:22px}.b:disabled{opacity:.45}.b[aria-pressed=true]{background:var(--ink);color:#fff}
+#art{position:absolute;left:50%;top:0;width:100vw;transform:translateX(-50%);height:230px;z-index:0;pointer-events:none}
+#say{position:relative;z-index:1;margin:8px 0 10px;min-height:48px;max-width:34em}
+#yard{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:18px;overflow:hidden;padding:4px 0 0;z-index:1}
+.t{position:relative;padding:0 6px}
+.t::before{content:"";position:absolute;inset:0 18%;border-inline:5px solid #56483f;background:repeating-linear-gradient(#8a6a4c 0 7px,transparent 7px 19px)}
+.cars{position:relative;display:grid;gap:9px;transition:transform 1.9s cubic-bezier(.6,0,.9,.5)}.go .cars{transform:translateY(-115%)}
+.c{width:100%;height:47px;border-radius:7px;font-weight:700;font-size:19px;padding:4px 2px 0;position:relative;background:#fff;box-shadow:inset 0 -6px #0002,0 3px #12343b55}
+.c.e{height:60px;border-radius:30px 30px 7px 7px;color:#fff;background:var(--red);display:grid;place-items:center;padding-top:10px}
+.t:last-child .e{background:var(--mus);color:var(--ink)}
+.c.o{background:#ffffff70;box-shadow:inset 0 0 0 2px #12343b66}.c.on{box-shadow:inset 0 0 0 4px var(--ink)}
+.c.k{background:var(--red);color:#fff}.t:last-child .k{background:var(--mus);color:var(--ink)}
+.c+.c::before{content:"";position:absolute;left:50%;top:-10px;width:8px;height:11px;margin-left:-4px;background:#56483f}
+.c.k::before{background:#fff!important}
+#pool{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0;position:relative;z-index:1;min-height:212px;align-content:start}
+#pool .c{height:47px}#pool .c::before{display:none}
+.bar{display:flex;gap:8px;align-items:center;position:relative;z-index:1}.bar .b{min-height:50px}#go{flex:1;background:var(--ink);color:#fff}
+#sig{display:flex;gap:6px;background:var(--ink);padding:8px;border-radius:20px}#sig i{width:17px;height:17px;border-radius:50%;background:#4b6469}#sig i.l{background:#6fe08a}
+#end{display:none;background:#fff;border-radius:12px;padding:18px;margin:14px 0;position:relative;z-index:1}#end.on{display:block}#end .b{flex:1;background:var(--ink);color:#fff}#yard{max-height:420px}#yard.go{max-height:190px;transition:max-height .6s 1.7s}#end h2{margin:0 0 4px;font-size:32px;line-height:1.1}#end p{margin:0 0 10px}#end ul{margin:0 0 12px;padding:0;list-style:none}
+.sh{animation:s .35s}@keyframes s{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media(max-width:380px){.c{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<svg id="art" viewBox="0 0 600 230" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><circle cx="455" cy="112" r="66" fill="#fbe3a0"/><path d="M0 170L90 92l60 50 95-98 85 92 62-46 88 80 70-52 50 40v92H0z" fill="#4f9fa3"/><path d="M245 44l34 37-18 8-14-12-16 16-18-14zM90 92l22 18-14 7-12-8-14 10z" fill="#fff"/><path d="M0 230v-42q120-50 260-8t340-22v72z" fill="#5fb0a6"/></svg>
+<header><h1>Doubleheader</h1><button class="b" id="mode">Practice</button><button class="b" id="help">How to</button></header>
+<p id="say" role="status"></p>
+<div id="yard"></div>
+<div id="end"><h2 id="eh"></h2><p id="ep"></p><ul id="el"></ul><div class="bar"><button class="b" id="share">Copy result</button><button class="b" id="next">Practice run</button></div></div>
+<div id="pool"></div>
+<div class="bar" id="ctl"><span id="sig" role="img"></span><button class="b" id="go">Check couplings</button><button class="b" id="clr">Clear</button></div>
+</main>
+<script id="core">
+const CH=`SUN LIGHT HOUSE WORK SHOP LIFT|BOOK MARK DOWN TOWN HALL WAY|FIRE FLY WHEEL CHAIR MAN KIND|RAIN BOW TIE BREAK FAST FOOD|SNOW BALL ROOM SERVICE STATION WAGON|PAN CAKE WALK OUT SIDE KICK|HONEY MOON STONE WALL PAPER BACK|BUTTER FLY PAPER CLIP BOARD GAME|POP CORN BREAD BOX CAR POOL|FOOT BALL PARK BENCH PRESS BOX|EAR RING LEADER SHIP YARD STICK|TOOTH PICK POCKET WATCH DOG HOUSE|HEAD BAND STAND POINT BLANK CHECK|BLACK JACK POT HOLE PUNCH LINE|BACK PACK RAT RACE TRACK SUIT|OVER TIME TABLE TOP HAT BOX|WATER FALL GUY WIRE TAP DANCE|SEA HORSE SHOE STRING BEAN BAG|KEY NOTE BOOK WORM WOOD PECKER|GRAND STAND UP BEAT BOX OFFICE|TEA SPOON FEED BACK YARD SALE|COLD SHOULDER BLADE RUNNER UP GRADE|EYE BROW BEAT DOWN HILL TOP|GOLD FISH NET WORK DAY DREAM|HAND BAG PIPE LINE DANCE FLOOR|MOUSE TRAP DOOR BELL BOY FRIEND|AIR CRAFT BEER GARDEN PARTY ANIMAL|SAND PAPER TRAIL MIX TAPE MEASURE|BED ROCK STAR DUST PAN HANDLE|COUNT DOWN STREAM LINE UP SET|LIFE GUARD RAIL ROAD BLOCK BUSTER|SPOT LIGHT SWITCH BACK HAND SHAKE|FINGER PRINT OUT LAW SUIT CASE|SWEET HEART BREAK THROUGH OUT DOOR|NIGHT CLUB SODA WATER COLOR BLIND|COPY CAT NAP TIME TRAVEL AGENT|GREEN HOUSE BOAT SHOW ROOM KEY|HOT DOG FIGHT CLUB SANDWICH BREAD|PASS WORD PLAY GROUND HOG WASH|THUNDER STORM DRAIN PIPE DREAM TEAM|FULL MOON WALK IN COME BACK|PEPPER CORN FIELD TRIP WIRE BRUSH|CHEESE CAKE POP QUIZ SHOW TIME|ICE CREAM CHEESE STEAK KNIFE EDGE|WIND MILL STONE COLD FRONT PAGE|CANDLE STICK SHIFT KEY RING FINGER|SILVER WARE HOUSE PARTY LINE BACKER|LADY BUG SPRAY PAINT BALL GOWN`.split('|').map(s=>s.split(' '));
+// Other real pairs that these words can make: red herrings, and the check that each puzzle has one answer
+const EX={FIRE:'HOUSE WORK SIDE MAN BALL WALL BREAK DOG TRAP STATION STONE',HOUSE:'BOAT WORK PARTY CAT FLY TOP',BACK:'FIRE YARD PACK HAND STAGE DOOR ROOM TRACK STROKE DROP',BOARD:'ROOM WALK GAME',BALL:'ROOM GAME PARK GOWN BOY CLUB POINT',BED:'ROOM TIME SIDE ROCK BUG',DAY:'LIGHT TIME BREAK DREAM TRIP SHIFT',NIGHT:'LIGHT TIME FALL SHIFT GOWN CLUB OWL',MOON:'LIGHT WALK STONE BEAM',STAR:'LIGHT FISH SHIP DUST BOARD',LIGHT:'HOUSE SWITCH WEIGHT BOX SHOW BEER',HEAD:'LIGHT LINE STAND BOARD WAY STONE COLD COUNT BAND ROOM PIN',HAND:'STAND RAIL SHAKE BAG BOOK PRINT BALL OUT PICK',FOOT:'NOTE PRINT BALL BOARD BRIDGE RACE',PAPER:'WORK BACK CLIP TRAIL BAG BOY',WORK:'OUT DAY LOAD BOOK BENCH SHOP PLACE HORSE BOAT ROOM TOP',SIDE:'WALK LINE TRACK CAR KICK STEP SHOW SPOT',WATER:'FALL FRONT WAY PARK MARK LINE COLOR DOG BED TABLE PIPE WHEEL MILL',RAIN:'WATER FALL BOW DANCE STORM CHECK',SNOW:'BALL FALL STORM MAN SHOE BOARD DAY',WIND:'FALL MILL PIPE STORM',SAND:'STORM STONE BOX BAG PAPER WORM TRAP',DOOR:'MAN WAY BELL STOP STEP',BOOK:'CASE SHOP CLUB MARK WORM STAND END',CASE:'BOOK LOAD WORK',SUIT:'CASE',BOX:'CAR OFFICE TOP SPRING',BLACK:'BOARD OUT LIGHT BOX TOP BIRD JACK TIE SHEEP HOLE BELT',RAIL:'WAY ROAD CAR',ROAD:'SIDE WORK TRIP SHOW BLOCK WAY HOUSE RACE HOG',DOG:'HOUSE FOOD FIGHT WOOD SHOW FISH WATCH DAY',CAT:'FOOD FISH WALK NAP FIGHT',FISH:'FOOD NET BOWL HOOK CAKE POND TAIL',HORSE:'POWER FLY RACE MAN SHOE BACK PLAY',RACE:'HORSE CAR DAY TRACK WAY',GAME:'DAY BOY SHOW TIME ROOM BOARD',SHOW:'DOWN TIME BOAT CASE ROOM DOG HORSE',TIME:'OUT LINE TABLE TRAVEL CLOCK SHARE',LINE:'UP BACKER DANCE MAN BACK',DANCE:'HALL CLUB PARTY FLOOR TEAM',PARTY:'GAME BOAT TIME ROOM LINE ANIMAL FOOD HAT',CLUB:'HOUSE SODA FOOT SANDWICH ROOM',GREEN:'LIGHT ROOM TEA BEAN HOUSE FLY BACK HORN PAPER',ICE:'WATER BOX PICK DANCE CREAM FISH BREAKER BOAT',HOT:'HOUSE LINE CAKE SPOT AIR HEAD WATER DOG BED SHOT TEA',COLD:'CASE WATER AIR FRONT SHOULDER FISH FEET STORAGE',FULL:'TIME BACK HOUSE MOON BLOWN STOP',OVER:'LOAD COAT PASS HEAD BOARD TIME WORK COME NIGHT DRAW PAINT PLAY GROUND TOP',OUT:'SIDE LINE LOOK BREAK FIELD BACK HOUSE LAW DOOR WORK RUN DOORS RACE POST',DOWN:'TOWN FALL SIDE TIME LOAD HILL WIND STREAM BEAT PLAY SHIFT',UP:'TOWN HILL LOAD SIDE LIFT TIME STREAM STAGE BEAT SET GRADE KEEP',LIFE:'TIME LINE BOAT GUARD LONG STYLE',STAND:'OUT UP POINT STILL BY DOWN',BREAK:'DOWN OUT TIME UP DANCE FAST THROUGH POINT ROOM',HEART:'BEAT BREAK LAND',BEAT:'UP BOX DOWN',BELL:'BOY TOWER',STONE:'WARE WORK WALL COLD',WOOD:'WORK SHOP PECKER LAND WIND PILE',PIPE:'WORK LINE DREAM',FOOD:'COURT TRUCK FIGHT CHAIN',BREAD:'BOARD STICK BOX',CORN:'BREAD FIELD BALL DOG CAKE',TABLE:'TOP WARE CLOTH WATER',TOP:'COAT SIDE DOG HAT SOIL LINE',HAT:'BOX RACK TRICK',HILL:'SIDE TOP',PARK:'WAY LAND BENCH',FIELD:'WORK DAY HOUSE TRIP MOUSE HAND STONE',YARD:'WORK STICK SALE BIRD',WALL:'PAPER FLOWER BOARD EYE',WALK:'UP WAY OUT IN',HALL:'WAY MARK PASS',SHOP:'FRONT LIFT FLOOR KEEPER',CAR:'WASH PARK POOL PORT BOAT SICK',POOL:'HOUSE SIDE PARTY TABLE ROOM BOY',MIX:'TAPE UP',DUST:'PAN BALL STORM UP MAN',ROCK:'STAR FISH BAND FALL GARDEN',MAN:'HOLE KIND HANDLE POWER',KEY:'HOLE BOARD RING WORD NOTE STONE PAD STROKE CARD',RING:'SIDE LEADER FINGER MASTER TONE WORM',EAR:'WORM RING DRUM SHOT MARK',EYE:'BALL WASH BROW SHOT',PASS:'BOOK WORD KEY PORT',WORD:'PLAY',PLAY:'HOUSE BACK BOOK BOY TIME ROOM GROUND PEN DATE',GROUND:'WORK WATER HOG FLOOR',WASH:'ROOM OUT BOARD DAY',PEPPER:'POT CORN BOX STEAK',HONEY:'MOON POT BEE BUN',POP:'UP STAR CORN QUIZ',TEA:'TIME POT HOUSE PARTY BAG ROOM CAKE SPOON GARDEN',PAN:'CAKE HANDLE PIPE FISH',SEA:'FOOD WATER SIDE BIRD BED BOARD HORSE MAN GREEN WALL WAY PORT DOG',GOLD:'STAR DUST FISH RING MINE',SILVER:'FISH STAR WARE BACK',AIR:'WAY LINE TIME BAG SHOW BED MAN LIFT HEAD CRAFT BRUSH SHIP FLOW FIELD PLAY BOAT',SUN:'DAY DOWN BATH ROOM FISH LIGHT SPOT STROKE BLOCK',SPOT:'LIGHT CHECK',WATCH:'DOG MAN WORD TOWER BAND',POCKET:'WATCH BOOK KNIFE',CLIP:'BOARD',PAINT:'BRUSH BALL BOX',BRUSH:'FIRE OFF WOOD',SERVICE:'DOG MAN STATION',STORM:'WATER DRAIN DOOR FRONT',NOTE:'BOOK PAPER PAD',BOAT:'HOUSE YARD MAN SHOW RACE RIDE',SHIP:'YARD MATE SHAPE',ROOM:'SERVICE KEY MATE',TOWN:'HALL HOUSE CAR',CAKE:'WALK POP PAN STAND BOX MIX',BAG:'PIPE MAN',BAND:'STAND WAGON AGE',TAP:'DANCE WATER ROOM SHOE',WIRE:'TAP BRUSH WORK',WORM:'HOLE WOOD',STICK:'BALL SHIFT PIN UP',SHIFT:'KEY',BLOCK:'BUSTER PARTY HEAD',GUARD:'RAIL DOG HOUSE ROOM',DOWNHILL:'',NET:'WORK BALL',TRAP:'DOOR',TRIP:'WIRE',TRACK:'SUIT BACK BALL SHOE',HOLE:'PUNCH',PUNCH:'LINE BAG BOWL CARD OUT',FALL:'GUY OUT BACK',BUG:'SPRAY BITE',CHEESE:'CAKE STEAK BOARD BREAD',CREAM:'CHEESE CAKE SODA PUFF',PRESS:'BOX ROOM',DREAM:'TEAM BOAT HOUSE LAND',QUIZ:'SHOW',PIE:'',FAST:'FOOD BALL TRACK LANE',BENCH:'PRESS MARK',HOG:'WASH TIE',PORT:'HOLE',BEER:'GARDEN BELLY',GARDEN:'PARTY HOUSE',THUNDER:'STORM BIRD STRUCK',THROUGH:'OUT WAY',COPY:'CAT BOOK',COUNT:'DOWN',COME:'BACK DOWN',IN:'COME SIDE LINE LAW PUT LAND FIELD',SWITCH:'BACK BOARD BLADE',SODA:'WATER POP BREAD',CHAIR:'MAN LIFT',WHEEL:'CHAIR HOUSE BARROW',BLANK:'CHECK',CHECK:'BOOK OUT UP POINT MARK LIST',POINT:'BLANK GUARD',PICK:'POCKET UP',MARK:'DOWN UP',WAY:'SIDE',KICK:'BALL BACK BOX OFF STAND',JACK:'POT KNIFE RABBIT',POT:'HOLE LUCK PIE',SET:'BACK UP POINT',LIFT:'OFF',LAW:'SUIT MAN BOOK',PRINT:'OUT SHOP',TAPE:'MEASURE WORM DECK',SHAKE:'DOWN UP',FLOOR:'BOARD SHOW',WARE:'HOUSE',FEED:'BACK BAG',GAMEDAY:''};
+const PAIR=new Set();CH.forEach(c=>c.slice(1).forEach((w,i)=>PAIR.add(c[i]+' '+w)));for(const k in EX)EX[k].split(' ').forEach(w=>w&&PAIR.add(k+' '+w));
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const shuf=(a,R)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+// How many ways can the ten cars fill both trains?
+function count(A,B,cap=2){const w=[...A.slice(1),...B.slice(1)],used=w.map(()=>0);let n=0;(function f(prev,d){if(n>=cap)return;if(d==10){n++;return}if(d==5)prev=B[0];for(let i=0;i<10;i++)if(!used[i]&&PAIR.has(prev+' '+w[i])){used[i]=1;f(w[i],d+1);used[i]=0}})(A[0],0);return n}
+const ok=(A,B)=>new Set([...A,...B]).size==12&&count(A,B)==1;
+const herrings=(A,B)=>{const w=[...A,...B];let n=-10;for(const a of w)for(const b of w)if(a!=b&&PAIR.has(a+' '+b))n++;return n};
+// Day n: walk a fixed shuffled list of all valid pairings, so no pairing repeats until the list runs out
+let LIST;function list(){if(LIST)return LIST;const L=[];CH.forEach((a,i)=>CH.forEach((b,j)=>j>i&&ok(a,b)&&herrings(a,b)>=3&&L.push([i,j])));const S=shuf(L,rng(4711)),out=[];let recent=[];while(S.length){let k=S.findIndex(p=>!recent.includes(p[0])&&!recent.includes(p[1]));if(k<0)k=0;const p=S.splice(k,1)[0];out.push(p);recent=[...recent,...p].slice(-28)}return LIST=out}
+const get=n=>{const L=list(),p=L[((n%L.length)+L.length)%L.length];return n%2?[CH[p[1]],CH[p[0]]]:[CH[p[0]],CH[p[1]]]};
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),store={get(k,d){try{return JSON.parse(localStorage.getItem('dh_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('dh_'+k,JSON.stringify(v))}catch{}}};
+const now=()=>{const d=new Date();return Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,25))/864e5)};
+let G,AC;
+function tone(f,d=.2,at=0,t='triangle'){try{AC??=new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),q=AC.currentTime+at;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.09,q);g.gain.exponentialRampToValueAtTime(.001,q+d);o.connect(g).connect(AC.destination);o.start(q);o.stop(q+d)}catch{}}
+const RULE='Couple ten cars behind two engines. Each word joins the one above it, like SUN + LIGHT + HOUSE.';
+function open(daily,n){n??=daily?now():Math.random()*1e6|0;const T=get(n),R=rng(n+99),s=daily&&store.get('day');G={daily,n,T,pool:shuf([...T[0].slice(1),...T[1].slice(1)],R),at:Array(10).fill(null),lock:Array(10).fill(false),sig:4,log:[],done:0,cur:0};
+ if(s&&s.n==n)Object.assign(G,{at:s.at,lock:s.lock,sig:s.sig,log:s.log,done:s.done,cur:s.at.indexOf(null)});say(G.done?'':RULE);draw()}
+const save=()=>G.daily&&store.set('day',{n:G.n,at:G.at,lock:G.lock,sig:G.sig,log:G.log,done:G.done});
+const say=t=>$('say').textContent=t;const ans=i=>G.T[i/5|0][1+i%5];
+function draw(shake=[]){const free=G.pool.filter(w=>!G.at.includes(w));
+ $('yard').className=G.done?'go':'';$('yard').innerHTML=[0,1].map(t=>`<div class="t"><div class="cars"><div class="c e">${G.T[t][0]}</div>${[0,1,2,3,4].map(j=>{const i=t*5+j,w=G.at[i];return`<button class="c ${w?'':'o'} ${G.lock[i]?'k':''} ${!G.done&&G.cur==i?'on':''} ${shake.includes(i)?'sh':''}" data-i="${i}" aria-label="${t?'Right':'Left'} train car ${j+1}: ${w||'empty'}">${w||''}</button>`}).join('')}</div></div>`).join('');
+ $('pool').innerHTML=G.done?'':free.map(w=>`<button class="c" data-w="${w}">${w}</button>`).join('');$('pool').style.display=$('ctl').style.display=G.done?'none':'';
+ $('sig').innerHTML=[0,1,2,3].map(i=>`<i class="${i<G.sig?'l':''}"></i>`).join('');$('sig').setAttribute('aria-label',G.sig+' signals left');$('go').disabled=!G.at.some((w,i)=>w&&!G.lock[i]);$('mode').textContent=G.daily?'Practice':'Today';
+ $('end').classList.toggle('on',!!G.done);if(G.done){const s=store.get('streak',{n:0});$('eh').textContent=G.done==1?'All aboard':'Signal failure';$('ep').textContent=(G.done==1?`Both trains left with ${G.sig} of 4 signals still green.`:'Out of signals. Here are the trains that should have left.')+(G.daily&&G.done==1?` Streak: ${s.n}.`:'')+(G.daily?' New trains tomorrow.':'');$('el').innerHTML=G.T.map(t=>`<li>${t.join(' · ')}</li>`).join('');$('next').textContent=G.daily?'Practice run':'Next run'}}
+const nextFree=i=>{for(let k=0;k<10;k++){const j=(i+k)%10;if(!G.at[j])return j}return-1};
+$('pool').onclick=e=>{const w=e.target.dataset?.w;if(!w)return;if(G.cur<0||G.at[G.cur])G.cur=nextFree(Math.max(0,G.cur));G.at[G.cur]=w;G.cur=nextFree(G.cur);tone(300);save();draw()};
+$('yard').onclick=e=>{const i=e.target.dataset?.i;if(i==null||G.done||G.lock[i])return;G.at[i]=null;G.cur=+i;tone(220);save();draw()};
+$('clr').onclick=()=>{G.at=G.at.map((w,i)=>G.lock[i]?w:null);G.cur=nextFree(0);save();draw()};
+$('go').onclick=()=>{if(G.done||!G.at.some((w,i)=>w&&!G.lock[i]))return;const bad=[],good=[];let near='';G.at.forEach((w,i)=>{if(!w||G.lock[i])return;if(w==ans(i)){G.lock[i]=true;good.push(i)}else{bad.push(i);const up=i%5?G.at[i-1]:G.T[i/5|0][0];if(up&&PAIR.has(up+' '+w))near=`${up} + ${w} is real, but that car belongs elsewhere.`}});
+ G.log.push(bad.length?'🔴':'🟢');if(bad.length){G.sig--;tone(150,.4,0,'sawtooth')}good.forEach((_,k)=>tone(440+k*70,.2,k*.06));
+ if(G.lock.every(x=>x)){G.done=1;[392,494,587,784].forEach((f,i)=>tone(f,.6,.3+i*.12));if(G.daily){const s=store.get('streak',{n:0,d:-9});store.set('streak',{n:s.d==G.n-1?s.n+1:1,d:G.n})}say('')}
+ else if(!G.sig){G.done=2;G.at=G.at.map((_,i)=>ans(i));say('')}
+ else say(bad.length?near||`${good.length?good.length+' coupled. ':''}${bad.length} in the wrong spot.`:`${good.length} coupled. Keep going.`);
+ if(G.done){save();draw();return}
+ draw(bad);const me=G;bad.forEach(i=>G.at[i]=null);G.cur=nextFree(0);save();setTimeout(()=>me==G&&draw(),420)};
+$('mode').onclick=()=>open(!G.daily);$('next').onclick=()=>{open(false);scrollTo(0,0)};
+$('help').onclick=()=>say('Tap a car to hook it to the outlined spot. Tap a placed car to send it back. A check with any wrong car costs one signal. Beware: some pairs are real words on the wrong train.');
+$('share').onclick=async()=>{const t=`Doubleheader ${G.daily?'#'+G.n:'practice'}\n${G.log.join('')}\n${G.done==1?'Both trains out, '+G.sig+'/4 signals left':'Stuck in the yard'}`;try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch{$('ep').textContent=t}setTimeout(()=>$('share').textContent='Copy result',1500)};
+open(true);window.__game={get G(){return G},open,ans};
+}
+</script>
+</body></html>

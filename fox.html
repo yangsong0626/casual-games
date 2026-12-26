@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>谁是狐狸</title>
+<meta name="claude:search" content="谁是狐狸 is a daily logic deduction puzzle in the knights-and-knaves family. Every villager makes one claim: people tell the truth, foxes lie, and the player marks who is who without guessing. Red festival look with ink-drawn faces and white fox masks, in Chinese.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap">
+<style>
+:root{color-scheme:light;--red:#cf2a1b;--ink:#1c1412;--paper:#fff;--gold:#ffd45e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--red) radial-gradient(circle at 50% -10%,#f0563a,transparent 60%) no-repeat;color:#fff;font:16px/1.45 "PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+main{max-width:600px;margin:auto;padding:12px 12px 32px}
+.nm{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-weight:700}
+h1,h2{font-family:"ZCOOL XiaoWei","Songti SC",serif;font-weight:400}
+header{display:flex;align-items:center;gap:10px}
+h1{font-size:34px;line-height:1.05;margin:0;flex:1}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.b{min-height:44px;padding:0 13px;border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink)}
+.b[aria-pressed=true]{background:var(--ink);color:#fff}.b:disabled{opacity:.5}
+nav{display:flex;gap:6px;margin:12px 0}nav .b{flex:1;padding:0 4px}
+#rule{margin:0 0 10px;font-size:17px}#rule b{color:var(--gold)}
+#bar{display:flex;justify-content:space-between;margin-bottom:8px;font-variant-numeric:tabular-nums}
+#g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.p{background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;position:relative;transition:background .2s}
+.p button{border:0;background:none;padding:0;display:block;width:100%}
+.f svg{display:block;width:100%;height:84px;padding-left:16px}
+.nm{position:absolute;left:6px;top:4px;font-size:16px;line-height:1.1;writing-mode:vertical-rl}
+.p .s{font-size:14px;line-height:1.35;padding:7px 7px 9px;text-align:left;flex:1;min-height:64px;border-top:2px solid var(--ink);display:flex;align-items:flex-start}
+.p .m{position:absolute;right:5px;top:5px;width:27px;height:27px;border-radius:50%;display:none;place-items:center;font-size:15px;font-family:"ZCOOL XiaoWei",serif}
+.p[data-m="0"] .m{display:grid;background:#1f7a5c;color:#fff}.p[data-m="0"]{background:#e2f3ea}
+.p[data-m="1"]{background:var(--ink);color:#fff}.p[data-m="1"] .m{display:grid;background:var(--red)}.p[data-m="1"] .s{border-color:#fff5}
+.p .fox{opacity:0;transform:translateY(-30px);transition:.25s}.p[data-m="1"] .fox{opacity:1;transform:none}
+.p.hi{box-shadow:0 0 0 4px var(--gold)}.p.sp{box-shadow:0 0 0 4px #fff}
+#tip{min-height:50px;margin:12px 0;font-size:16px}
+.act{display:flex;gap:8px}.act .b{flex:1;min-height:50px}
+#res{display:none;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:18px;margin:12px 0;text-align:center}
+#res.on{display:block}#res h2{font-size:32px;margin:0;line-height:1.1}#res p{margin:6px 0 12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>谁是狐狸</h1><button class="b" id="snd">有声</button></header>
+<nav id="nav"></nav>
+<p id="rule">人只说真话，狐狸只说假话。共 <b id="fn"></b> 只狐狸。<b id="gv"></b>已验过，是人。</p>
+<div id="bar"><span id="cnt"></span><span id="time"></span></div>
+<div id="g"></div>
+<div id="res" role="status"><h2 id="rh"></h2><p id="rp"></p><div class="act"><button class="b" id="share">复制战绩</button><button class="b" id="next">再来一局</button></div></div>
+<p id="tip" role="status"></p>
+<div class="act" id="acts"><button class="b" id="hint">提示</button><button class="b" id="undo">撤销</button><button class="b" id="clr">清空</button></div>
+</main>
+<script id="core">
+const NAMES=['阿婆','书生','货郎','绣娘','铁匠','船夫','郎中','厨子','更夫','画师','花旦','猎户','小童','掌柜','木匠'],C=3;
+const CN=['零','一','两','三','四','五'];
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const shuf=(a,R)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const many=k=>k?`正好有${CN[k]}只狐狸`:'没有狐狸';
+// 一句话 = 集合 S + 允许的狐狸数 ok。说话人是人 ⇔ S 里的狐狸数在 ok 里
+function claims(i,n,nm){const r=i/C|0,c=i%C,rows=n/C,all=[...Array(n).keys()],o=[];
+ const nb=all.filter(j=>Math.abs((j/C|0)-r)+Math.abs(j%C-c)==1);for(let k=0;k<=Math.min(3,nb.length);k++)o.push({t:'nb',S:nb,ok:[k],x:`我上下左右的邻居里，${many(k)}`});
+ for(let q=0;q<rows;q++){const S=all.filter(j=>(j/C|0)==q);for(let k=0;k<=3;k++)o.push({t:'row',S,ok:[k],x:`第${'一二三四五'[q]}排${k==3?'全是狐狸':many(k)}`})}
+ for(let q=0;q<C;q++){const S=all.filter(j=>j%C==q);for(let k=0;k<=3;k++)o.push({t:'col',S,ok:[k],x:`${['左边','中间','右边'][q]}那一列${many(k)}`})}
+ const cor=[0,2,n-3,n-1];for(let k=0;k<=3;k++)o.push({t:'cor',S:cor,ok:[k],x:`四个角上${many(k)}`});
+ for(const a of all)if(a!=i){o.push({t:'is',S:[a],ok:[1],x:`${nm[a]}是狐狸`},{t:'is',S:[a],ok:[0],x:`${nm[a]}是人`});
+  for(const b of all)if(b>a&&b!=i)o.push({t:'pair',S:[a,b],ok:[0,2],x:`${nm[a]}和${nm[b]}是同类`},{t:'pair',S:[a,b],ok:[1],x:`${nm[a]}和${nm[b]}，一个是人一个是狐狸`},{t:'pair',S:[a,b],ok:[1,2],x:`${nm[a]}和${nm[b]}里，至少有一只狐狸`})}
+ return o}
+const holds=(cl,sol)=>cl.ok.includes(cl.S.reduce((a,j)=>a+sol[j],0));
+// 只看一句话（加上已知身份）能推出什么；k: 0人 1狐 -1未知
+function infer(P,k,i){const cl=P.cl[i],V=[...new Set([i,...cl.S])],U=V.filter(v=>k[v]<0),can=U.map(()=>0);if(!U.length)return[];
+ for(let m=0;m<1<<U.length;m++){const val=v=>k[v]>=0?k[v]:m>>U.indexOf(v)&1,n=cl.S.reduce((a,j)=>a+val(j),0);if((val(i)==0)==cl.ok.includes(n))U.forEach((v,q)=>can[q]|=1<<(m>>q&1))}
+ return U.flatMap((v,q)=>can[q]==1?[[v,0]]:can[q]==2?[[v,1]]:[])}
+function inferTotal(P,k){const U=[...k.keys()].filter(i=>k[i]<0),f=k.filter(x=>x==1).length;return!U.length?[]:f==P.F?U.map(v=>[v,0]):P.F-f==U.length?U.map(v=>[v,1]):[]}
+function nextStep(P,k){for(let i=0;i<P.n;i++){const r=infer(P,k,i);if(r.length)return{by:i,r}}const r=inferTotal(P,k);return r.length?{by:-1,r}:null}
+function solve(P){const k=Array(P.n).fill(-1);k[P.given]=P.sol[P.given];let steps=0,s;while(s=nextStep(P,k)){s.r.forEach(([v,x])=>k[v]=x);steps++}return{k,steps,left:k.filter(x=>x<0).length}}
+function make(seed,n){const R=rng(seed),F0={9:3,12:4,15:5}[n];
+ for(let att=0;att<200;att++){const nm=shuf(NAMES.map((_,i)=>i),R).slice(0,n),names=nm.map(i=>NAMES[i]),F=F0+(R()*2|0),sol=Array(n).fill(0);shuf([...sol.keys()],R).slice(0,F).forEach(i=>sol[i]=1);
+  const given=shuf([...sol.keys()].filter(i=>!sol[i]),R)[0];
+  const roll=i=>{const all=claims(i,n,names).filter(c=>holds(c,sol)==!sol[i]),T=[...new Set(all.map(c=>c.t))].filter(t=>t!='is'||R()<.35),t=T[R()*T.length|0]||'pair',L=all.filter(c=>c.t==t);return L[R()*L.length|0]};
+  const P={n,F,sol,given,who:nm,names,cl:sol.map((_,i)=>roll(i))};let best=solve(P);
+  for(let q=0;q<700&&best.left;q++){const i=R()*n|0,old=P.cl[i];P.cl[i]=roll(i);const s=solve(P);if(s.left<=best.left)best=s;else P.cl[i]=old}
+  if(!best.left&&best.steps>=n*.55){P.steps=best.steps;return P}}
+ throw Error('gen')}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),store={get(k,d){try{return JSON.parse(localStorage.getItem('fox_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('fox_'+k,JSON.stringify(v))}catch{}}};
+let mute=store.get('mute',false),AC;
+function tone(f,d=.12,at=0,type='triangle'){if(mute)return;try{AC??=new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}catch{}}
+// 十五张脸：发型/帽子 h、衣色 c、胡子 b、眉眼 e
+const K='#1c1412',L=[
+['bun','#7b5ea7',0,'old'],['scholar','#3f7fb5',0,''],['straw','#d9a441',0,''],['buns','#e07a8b',0,'lash'],['band','#6b6b70',2,'brow'],
+['straw','#2f8f83',1,''],['cap','#4f8a4a',3,'old'],['chef','#ececec',0,''],['cap','#39404f',1,'brow'],['scholar','#c96b3b',1,''],
+['crown','#d6336c',0,'lash'],['fur','#8a5a33',2,'brow'],['tufts','#ffb84d',0,'kid'],['cap','#8c2f39',3,''],['band','#b98a4e',0,'']];
+const HAT={
+bun:`<circle cx="50" cy="13" r="9" fill="#bbb"/><path d="M25 48Q24 20 50 20T75 48Q66 32 50 32T25 48" fill="#bbb"/>`,
+scholar:`<path d="M26 44Q26 24 50 24T74 44Q62 36 50 36T26 44" fill="${K}"/><path d="M34 27V8h32v19z" fill="#2c4a63"/><path d="M66 12l16 14-14-4z" fill="#2c4a63"/>`,
+straw:`<path d="M8 38Q30 30 50 4Q70 30 92 38Q50 48 8 38z" fill="#ecc873"/><path d="M50 4L38 40M50 4L62 40" fill="none"/>`,
+buns:`<circle cx="25" cy="22" r="11" fill="${K}"/><circle cx="75" cy="22" r="11" fill="${K}"/><path d="M25 48Q24 19 50 19T75 48Q68 34 50 32T25 48" fill="${K}"/><circle cx="25" cy="22" r="4" fill="#e0342a"/><circle cx="75" cy="22" r="4" fill="#e0342a"/>`,
+band:`<path d="M25 44Q24 18 50 18T75 44z" fill="${K}"/><path d="M24 34h52v9H24z" fill="#e0342a"/><path d="M75 36l14 6-13 5z" fill="#e0342a"/>`,
+cap:`<path d="M25 40Q25 14 50 14T75 40z" fill="#33302f"/><path d="M22 36h56v8H22z" fill="#55504d"/><circle cx="50" cy="13" r="4" fill="#e0342a"/>`,
+chef:`<path d="M28 40V26q-12-4-6-14t16-5q12-9 24 0 12-4 16 5t-6 14v14z" fill="#fff"/>`,
+crown:`<path d="M25 46Q24 20 50 20T75 46Q64 33 50 33T25 46" fill="${K}"/><path d="M22 26L30 8l10 10L50 3l10 15L70 8l8 18z" fill="#ffd45e"/><circle cx="50" cy="16" r="4" fill="#e0342a"/>`,
+fur:`<path d="M22 44q-5-10 3-14 0-12 12-12 13-8 26 0 12 0 12 12 8 4 3 14-14-8-28-8t-28 8z" fill="#a6743f"/>`,
+tufts:`<path d="M42 24q0-16 8-18 8 2 8 18z" fill="${K}"/><circle cx="50" cy="20" r="4" fill="#e0342a"/>`};
+const FOX=`<g class="fox"><path d="M22 44L18 2l24 18h16L82 2l-4 42Q74 74 50 82 26 74 22 44z" fill="#fff" stroke="${K}" stroke-width="3" stroke-linejoin="round"/><path d="M24 12l12 11-9 9zM76 12L64 23l9 9z" fill="#cf2a1b"/><path d="M31 45q9-8 14 3-9 3-14-3zM69 45q-9-8-14 3 9 3 14-3z" fill="${K}"/><path d="M50 26q5 6 0 12-5-6 0-12zM27 58l13 2M28 65l12-1M73 58l-13 2M72 65l-12-1" stroke="#cf2a1b" stroke-width="3" fill="#cf2a1b" stroke-linecap="round"/><path d="M45 66h10l-5 6z" fill="${K}"/></g>`;
+function face(w){const[h,c,b,e]=L[w],sk=w%4==0?'#f3c9a2':w%4==1?'#f8d9bb':'#eebc90',st=`stroke="${K}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
+ return`<svg viewBox="0 0 100 100" aria-hidden="true"><g ${st}><path d="M10 104Q12 78 50 76t40 28z" fill="${c}"/><path d="M36 78l14 16 14-16" fill="#fff"/><ellipse cx="24" cy="52" rx="5" ry="7" fill="${sk}"/><ellipse cx="76" cy="52" rx="5" ry="7" fill="${sk}"/><path d="M25 44Q25 24 50 24t25 20q2 40-25 40T25 44z" fill="${sk}"/>
+ ${b==3?`<path d="M34 66q16 8 32 0-2 30-16 32-14-2-16-32z" fill="${w==6?'#ddd':K}"/>`:b==2?`<path d="M28 58q22 14 44 0-2 28-22 28T28 58z" fill="${K}"/>`:b==1?`<path d="M38 65q6-5 12 0 6-5 12 0" fill="none"/>`:''}${HAT[h]}</g>
+ <g fill="${K}"><ellipse cx="40" cy="52" rx="${e=='kid'?4:2.8}" ry="${e=='old'?1.3:e=='kid'?4.5:3.6}"/><ellipse cx="60" cy="52" rx="${e=='kid'?4:2.8}" ry="${e=='old'?1.3:e=='kid'?4.5:3.6}"/></g>
+ <g fill="none" stroke="${K}" stroke-width="2.2" stroke-linecap="round"><path d="${e=='brow'?'M33 45l12 3M67 45l-12 3':e=='lash'?'M34 49l-4-3M66 49l4-3':e=='old'?'M34 46q6-3 11 0M55 46q5-3 11 0':'M35 45h9M56 45h9'}"/><path d="M45 ${b==2?70:71}q5 4 10 0" stroke="${b==2?'#fff':K}"/></g>${e=='lash'||e=='kid'?'<circle cx="33" cy="61" r="4" fill="#f08a7a88"/><circle cx="67" cy="61" r="4" fill="#f08a7a88"/>':''}${FOX}</svg>`}
+const MODES={day:['今日题',12],easy:['入门 9 人',9],mid:['练习 12 人',12],hard:['挑战 15 人',15]};
+const D=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()},prevDay=v=>{const d=new Date(v/10000|0,(v/100|0)%100-1,v%100-1);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+let G,sel=-1,hintAt=null;
+function open(mode,seed){const day=D(),k='g_'+mode;let s=store.get(k);if(mode=='day'&&s?.seed!=day)s=null;if(seed)s=null;
+ seed=mode=='day'?day:seed||s?.seed||(Math.random()*1e9|0);const P=make(seed,MODES[mode][1]);
+ G={mode,seed,P,k:s?.k||P.sol.map((_,i)=>i==P.given?0:-1),t:s?.t||0,hints:s?.hints||0,miss:s?.miss||0,done:s?.done||false,hist:[]};sel=-1;hintAt=null;tip(G.done?'':'点头像：标狐狸，再点标人，再点擦掉。点台词：看他说的是谁。');render()}
+const save=()=>store.set('g_'+G.mode,{seed:G.seed,k:G.k,t:G.t,hints:G.hints,miss:G.miss,done:G.done});
+const tip=t=>$('tip').textContent=t;const tm=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+function render(){const P=G.P;$('nav').innerHTML=Object.entries(MODES).map(([k,v])=>`<button class="b" data-mode="${k}" aria-pressed="${k==G.mode}">${v[0]}</button>`).join('');$('fn').textContent=P.F;$('gv').textContent=P.names[P.given];
+ $('g').innerHTML=P.cl.map((c,i)=>`<div class="p${i==P.given?' given':''}" data-i="${i}"><button class="f">${face(P.who[i])}<span class="nm">${P.names[i]}</span><span class="m"></span></button><button class="s">${c.x}</button></div>`).join('');paint()}
+function paint(){const P=G.P;document.querySelectorAll('.p').forEach((e,i)=>{const m=G.k[i];e.dataset.m=m<0?'':m;e.querySelector('.m').textContent=m==1?'狐':m==0?'人':'';e.querySelector('.f').setAttribute('aria-label',P.names[i]+(m<0?'，未标记':m?'，标为狐狸':'，标为人'));e.classList.toggle('hi',sel>=0&&P.cl[sel].S.includes(i));e.classList.toggle('sp',sel==i&&!P.cl[sel].S.includes(i))});
+ $('cnt').textContent=`已标狐狸 ${G.k.filter(x=>x==1).length} / ${P.F}`;$('time').textContent=tm(G.t);$('acts').style.display=G.done?'none':'';$('undo').disabled=!G.hist.length;$('res').classList.toggle('on',G.done);$('snd').textContent=mute?'静音':'有声';
+ if(G.done){const st=store.get('streak',{n:0});$('rh').textContent='抓到 '+P.F+' 只狐狸';$('rp').textContent=`用时 ${tm(G.t)}，提示 ${G.hints} 次，判错 ${G.miss} 次。`+(G.mode=='day'?`连续 ${st.n} 天。明天有新题。`:'');$('next').textContent=G.mode=='day'?'去练习一局':'再来一局'}}
+function mark(i,v){if(G.done||i==G.P.given)return;G.hist.push([i,G.k[i]]);G.k[i]=v;hintAt=null;tone(v==1?520:v==0?390:260);check();save();paint()}
+function check(){if(G.k.includes(-1))return tip('');const bad=G.k.filter((x,i)=>x!=G.P.sol[i]).length;
+ if(bad){G.miss++;tip(`都标完了，但有 ${bad} 个人标错。`);tone(180,.3,0,'sawtooth');return}
+ G.done=true;sel=-1;tip('');[523,659,784,1047].forEach((f,i)=>tone(f,.35,i*.1));if(G.mode=='day'){const s=store.get('streak',{n:0,d:0});if(s.d!=G.seed)store.set('streak',{n:s.d==prevDay(G.seed)?s.n+1:1,d:G.seed})}
+ setTimeout(()=>$('res').scrollIntoView({block:'center',behavior:'smooth'}),300)}
+function hint(){const P=G.P,w=G.k.findIndex((x,i)=>x>=0&&x!=P.sol[i]);if(w>=0){G.hints++;tip(`先停一下，${P.names[w]}标错了。`);sel=-1;save();return paint()}
+ const s=nextStep(P,G.k);if(!s)return;const[v,x]=s.r[0];
+ if(hintAt){tip(`${P.names[v]}是${x?'狐狸':'人'}。`);G.hist.push([v,G.k[v]]);G.k[v]=x;hintAt=null;G.hints++;check();save();return paint()}
+ hintAt=s;G.hints++;sel=s.by;save();tip(s.by<0?`数一数狐狸总数，剩下的人身份就定了。再点一次提示看答案。`:`只看${P.names[s.by]}这句话，加上已经标好的人，就能推出${v==s.by?'说话人自己':P.names[v]}的身份。再点一次提示看答案。`);paint()}
+$('g').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.parentNode.dataset.i;if(b.classList.contains('f'))mark(i,G.k[i]<0?1:G.k[i]==1?0:-1);else{sel=sel==i?-1:i;paint()}};
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.mode)};
+$('hint').onclick=hint;$('undo').onclick=()=>{const h=G.hist.pop();if(h){G.k[h[0]]=h[1];hintAt=null;tip('');save();paint()}};$('clr').onclick=()=>{G.k=G.P.sol.map((_,i)=>i==G.P.given?0:-1);G.hist=[];sel=-1;hintAt=null;tip('');save();paint()};
+$('next').onclick=()=>{open(G.mode=='day'?'mid':G.mode,Math.random()*1e9|0);scrollTo({top:0})};$('snd').onclick=()=>{mute=!mute;store.set('mute',mute);paint()};
+$('share').onclick=async()=>{const d=String(G.seed),t=`谁是狐狸 ${G.mode=='day'?`${+d.slice(4,6)}月${+d.slice(6)}日`:MODES[G.mode][0]}\n${tm(G.t)} 抓到 ${G.P.F} 只狐狸，提示 ${G.hints}，判错 ${G.miss}`;try{await navigator.clipboard.writeText(t);$('share').textContent='已复制'}catch{$('rp').textContent=t}setTimeout(()=>$('share').textContent='复制战绩',1600)};
+setInterval(()=>{if(!G.done&&!document.hidden){G.t++;$('time').textContent=tm(G.t);if(G.t%5==0)save()}},1000);
+open('day');window.__game={get G(){return G},mark};
+}
+</script>
+</body></html>

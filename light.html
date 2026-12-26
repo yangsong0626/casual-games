@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>一窗光</title>
+<meta name="claude:search" content="一窗光 is a calm block-placement puzzle in the family of 1010 and Block Blast. Drag glass pieces onto an 8 by 8 frame; full rows and columns turn to light and reveal the stained-glass window behind them. Dark chapel look with jewel-coloured glass, in Chinese.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:16px/1.6 "Noto Serif SC","Songti SC",serif;color:#f4e9f2;background:radial-gradient(120% 70% at 50% 30%,#4a2048,#210e26 60%,#150818);display:flex;justify-content:center;overflow:hidden}
+main{position:relative;height:100%;width:100%;max-width:520px;display:flex;flex-direction:column;padding:10px 12px}
+header{display:flex;align-items:center;gap:8px}
+h1{font-size:22px;font-weight:700;margin:0;flex:1;line-height:1.25}
+h1 small{display:block;font-size:14px;font-weight:500;color:#d9bfd6}
+button{font:inherit;border:1px solid #8a5a86;border-radius:4px;background:#3a1a3c;color:#f4e9f2;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
+button:disabled{opacity:.4}button:focus-visible{outline:2px solid #ffd87a;outline-offset:2px}
+#wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none;cursor:grab}
+#dlg{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;padding:20px 20px 28px}
+#dlg.on{display:flex}#dlg.dim{background:#150818bb;align-items:center}
+#dlg>div{background:#2b1230f5;border:1px solid #8a5a86;border-radius:6px;padding:22px;max-width:360px;width:100%;text-align:center}
+#dlg h2{font-size:32px;margin:0 0 6px;line-height:1.15}#dlg p{margin:0 0 14px}
+#dlg button{width:100%;min-height:50px}#d1{background:#ffd87a!important;color:#2b1230!important;font-weight:700!important;border-color:#ffd87a!important}
+#d2{margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span id="ttl">一窗光</span><small id="sub"></small></h1><button id="snd">有声</button><button id="undo">退一步</button><button id="help">玩法</button></header>
+<div id="wrap"><canvas id="c" aria-label="8 乘 8 玻璃窗，拖动下方玻璃片放上去"></canvas></div>
+<div id="dlg" role="dialog" aria-modal="true"><div><h2 id="dh"></h2><p id="dp"></p><button id="d1"></button><button id="d2"></button></div></div>
+</main>
+<script id="core">
+const N=8;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const SH=[];
+{const add=(w,...rows)=>{const seen=new Set();let c=[];rows.forEach((r,y)=>[...r].forEach((v,x)=>v=='#'&&c.push([x,y])));
+ for(let q=0;q<4;q++){const mx=Math.min(...c.map(a=>a[0])),my=Math.min(...c.map(a=>a[1]));c=c.map(([x,y])=>[x-mx,y-my]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);const k=c.join(';');if(!seen.has(k)){seen.add(k);SH.push({c,w,s:c.length})}c=c.map(([x,y])=>[-y,x])}
+ for(const s of SH.slice(-seen.size))s.w=w/seen.size};
+ add(2,'#');add(6,'##');add(7,'###');add(6,'####');add(3,'#####');add(8,'##','##');add(6,'##','#.');add(6,'###','#..');add(5,'###','..#');add(5,'###','.#.');add(4,'##.','.##');add(4,'.##','##.');add(4,'###','###');add(2.5,'###','#..','#..');add(1.6,'###','###','###')}
+const fits=(b,s,x,y)=>s.c.every(([a,c])=>{const X=x+a,Y=y+c;return X>=0&&Y>=0&&X<N&&Y<N&&!b[Y*N+X]});
+const spots=(b,s)=>{const r=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(fits(b,s,x,y))r.push([x,y]);return r};
+// 放下一片并结算。返回新盘面、清掉的线、点亮的格子
+function place(b,s,x,y,col){const g=b.slice();s.c.forEach(([a,c])=>g[(y+c)*N+x+a]=col);const lines=[];
+ for(let i=0;i<N;i++){const R=[...Array(N)].map((_,j)=>i*N+j),C=R.map((_,j)=>j*N+i);for(const[L,h]of[[R,1],[C,0]])if(L.every(k=>g[k])){const m={};L.forEach(k=>m[g[k]]=(m[g[k]]||0)+1);lines.push({L,h,i,pure:Math.max(...Object.values(m))>=5})}}
+ const lit=new Set();for(const l of lines){l.L.forEach(k=>lit.add(k));if(l.pure)for(const d of[-1,1]){const q=l.i+d;if(q>=0&&q<N)for(let j=0;j<N;j++)lit.add(l.h?q*N+j:j*N+q)}}
+ for(const l of lines)l.L.forEach(k=>g[k]=0);return{b:g,lines,lit:[...lit]}}
+function canAll(b,ps,budget={n:900}){if(!ps.length)return true;for(let i=0;i<ps.length;i++){for(const[x,y]of spots(b,ps[i])){if(budget.n--<0)return false;if(canAll(place(b,ps[i],x,y,1).b,ps.filter((_,j)=>j!=i),budget))return true}}return false}
+const pick=(R,small)=>{const w=s=>small&&s.s>4?s.w*.25:s.w;let t=R()*SH.reduce((a,s)=>a+w(s),0);for(const s of SH)if((t-=w(s))<=0)return s;return SH[0]};
+// 发牌保证：三片存在一种全放得下的顺序
+function deal(b,R){const full=b.filter(x=>x).length;let t;for(let i=0;i<40;i++){t=[0,0,0].map(()=>pick(R,full>34||i>20));if(canAll(b,t))break}
+ return t.map(s=>({s,col:1+(R()*4|0)}))}
+function fresh(w,R){const b=Array(N*N).fill(0);for(let i=0;i<Math.min(14,w*2);i++)b[R()*64|0]=1+(R()*4|0);return b}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),X=cv.getContext('2d'),W=400,H=640,CS=46,BX=(W-CS*8)/2,BY=14,TY=490;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('light_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('light_'+k,JSON.stringify(v))}catch{}}};
+let mute=store.get('mute',false),AC;
+function tone(f,d=.5,v=.08,at=0){if(mute)return;try{AC??=new(window.AudioContext||webkitAudioContext)();const t=AC.currentTime+at;for(const[m,a]of[[1,1],[2,.35],[3,.12]]){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f*m;g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v*a,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}}catch{}}
+const SCALE=[262,294,330,392,440,523,587,659,784,880];
+const WIN=[{name:'海上日出',c:['','#e23b4e','#f5a524','#1f8fc4','#7d4cc2'],bg:[['#f7b733','#f58a3c','#f06449'],['#2b9fc9','#1d6fa8','#15508a']]},
+{name:'月下山',c:['','#3d6fd6','#a35fd0','#27a59a','#f0c65a'],bg:[['#3a58b8','#4a3f9e','#6a4bb0'],['#1f8a84','#17686f','#22517a']]},
+{name:'红鲤',c:['','#e2452f','#1f9e8f','#f3b43f','#3a6fce'],bg:[['#37b3a2','#249384','#4fc4a6'],['#1d7f92','#1a6480','#2292a5']]},
+{name:'向阳花',c:['','#f2b11d','#3f9b46','#d8472f','#4b7fd6'],bg:[['#6fb7e8','#4d95d8','#8ccbee'],['#5fae4a','#3f8b3f','#7fc25a']]},
+{name:'夜航船',c:['','#d63a5b','#3557c9','#eac25c','#2ba3a8'],bg:[['#46317f','#5b3a94','#333a8c'],['#1f6fae','#19578f','#2b88bd']]}];
+// 彩窗：放射状玻璃 + 主题图案，全用粗铅线分割
+const art=document.createElement('canvas');art.width=art.height=736;
+function paint(w){const A=art.getContext('2d'),T=WIN[w%WIN.length],R=rng(w*71+5),S=736,ink='#1a0a1c';A.setTransform(1,0,0,1,0,0);A.lineJoin='round';A.lineCap='round';
+ const P=(f,pts)=>{A.fillStyle=f;A.beginPath();pts();A.fill();A.strokeStyle=ink;A.lineWidth=9;A.stroke()},circ=(x,y,r)=>()=>A.arc(x,y,r,0,7);
+ const cx=S/2,cy=w%5==1?230:w%5==3?300:w%5==0?400:S/2;
+ for(let ring=2;ring>=0;ring--)for(let i=0;i<18;i++){const r=[230,390,900][ring],a=(i+(ring%2)*.5)/18*6.2832,b=a+6.2832/18,low=Math.sin((a+b)/2)>.02,c=T.bg[low?1:0];P(c[(i*2+ring+(R()*2|0))%3],()=>{A.moveTo(cx,cy);A.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);A.lineTo(cx+Math.cos(b)*r,cy+Math.sin(b)*r);A.closePath()})}
+ const wave=(y,h,f)=>P(f,()=>{A.moveTo(-20,S+20);A.lineTo(-20,y);for(let i=0;i<4;i++)A.quadraticCurveTo(i*200+80,y-h,i*200+180,y);A.lineTo(S+90,S+20);A.closePath()});
+ const k=w%5;
+ if(k==0){P('#ffe08a',circ(cx,cy,190));P('#f04e3a',circ(cx,cy,130));wave(430,50,'#2fa8cf');wave(540,60,'#1b78b4');wave(650,50,'#134f8c')}
+ if(k==1){P('#fff1c0',circ(cx,cy,150));P('#ffd970',circ(cx+40,cy-14,96));P('#5e4bb5',()=>{A.moveTo(-20,S);A.lineTo(190,360);A.lineTo(420,S)});P('#e9e4ff',()=>{A.moveTo(190,360);A.lineTo(255,467);A.lineTo(200,450);A.lineTo(120,484);A.closePath()});P('#2b9b8c',()=>{A.moveTo(260,S+10);A.lineTo(540,430);A.lineTo(S+90,S+10)});wave(680,30,'#174f6e')}
+ if(k==2){P('#e2452f',()=>{A.moveTo(150,250);A.bezierCurveTo(300,110,560,200,560,370);A.bezierCurveTo(560,470,470,520,430,600);A.bezierCurveTo(390,480,230,470,150,250)});P('#ff8a4a',()=>{A.moveTo(430,590);A.quadraticCurveTo(330,640,330,720);A.quadraticCurveTo(430,700,450,640);A.quadraticCurveTo(520,690,600,660);A.quadraticCurveTo(540,590,430,590)});P('#fff0d8',()=>{A.moveTo(330,215);A.quadraticCurveTo(450,220,470,330);A.quadraticCurveTo(370,330,330,215)});P('#ffb347',()=>{A.moveTo(360,440);A.quadraticCurveTo(250,520,190,500);A.quadraticCurveTo(200,420,270,390)});P('#fff',circ(232,262,24));A.fillStyle=ink;A.beginPath();A.arc(230,262,10,0,7);A.fill();for(const[x,y,r]of[[90,190,26],[60,120,16],[640,180,60],[600,90,34]])P('#a8ecd8',circ(x,y,r))}
+ if(k==3){P('#2f7d35',()=>{A.rect(cx-16,420,32,400)});P('#58b045',()=>{A.moveTo(cx,640);A.quadraticCurveTo(180,480,110,600);A.quadraticCurveTo(200,700,cx,640)});P('#58b045',()=>{A.moveTo(cx,600);A.quadraticCurveTo(560,440,630,560);A.quadraticCurveTo(540,660,cx,600)});for(let q=0;q<2;q++)for(let i=0;i<14;i++){const a=(i+q*.5)/14*6.2832;P(q?'#ffd23c':'#f29a1f',()=>{A.ellipse(cx+Math.cos(a)*165,cy+Math.sin(a)*165,q?78:98,30,a,0,7)})}P('#7a3b1d',circ(cx,cy,104));P('#a85a28',circ(cx,cy,58))}
+ if(k==4){P('#fff1c0',circ(590,150,74));P('#fff6e4',()=>{A.moveTo(350,120);A.quadraticCurveTo(620,300,580,500);A.lineTo(350,500);A.closePath()});P('#e8506a',()=>{A.moveTo(325,190);A.quadraticCurveTo(160,340,150,500);A.lineTo(325,500);A.closePath()});P('#a8522a',()=>{A.moveTo(90,520);A.lineTo(650,520);A.quadraticCurveTo(600,650,500,650);A.lineTo(230,650);A.quadraticCurveTo(130,640,90,520)});wave(625,46,'#2b88bd');wave(700,40,'#174f8c')}}
+let G,drag=null,fx=[],shine=0;
+const save=()=>store.set('game',{w:G.w,b:G.b,lit:G.lit,hand:G.hand.map(p=>p&&{i:SH.indexOf(p.s),col:p.col}),score:G.score,undo:G.undo});
+function begin(w,score=0){shine=0;const R=rng(Date.now()&0x7fffffff);G={w,b:fresh(w,R),lit:Array(64).fill(0),score,combo:0,undo:3,prev:null,over:false,R};G.hand=deal(G.b,R);paint(w);ui();save()}
+function load(){const s=store.get('game');if(!s||!s.hand)return false;G={...s,R:rng(Date.now()&0x7fffffff),combo:0,prev:null,over:false,hand:s.hand.map(p=>p&&{s:SH[p.i],col:p.col})};paint(G.w);ui();return true}
+function ui(){$('ttl').textContent=WIN[G.w%5].name;$('sub').textContent=`第 ${G.w+1} 扇　${G.lit.filter(x=>x).length}/64 格`;$('undo').textContent='退一步 '+G.undo;$('undo').disabled=!G.prev||!G.undo||G.over;$('snd').textContent=mute?'静音':'有声'}
+const handX=i=>70+i*130;
+function drop(i,x,y){const p=G.hand[i];if(!p||G.over||!fits(G.b,p.s,x,y))return false;G.prev=JSON.stringify({b:G.b,lit:G.lit,score:G.score,combo:G.combo,hand:G.hand.map(p=>p&&{i:SH.indexOf(p.s),col:p.col})});
+ const old=G.b.slice(),r=place(G.b,p.s,x,y,p.col);G.b=r.b;G.hand[i]=null;G.score+=p.s.s;tone(196,.18,.07);
+ if(r.lines.length){G.combo++;const nl=r.lines.length;G.score+=nl*nl*10*G.combo;p.s.c.forEach(([a,c])=>old[(y+c)*N+x+a]=p.col);
+  r.lines.forEach((l,q)=>{l.L.forEach((k,j)=>{fx.push({k,c:old[k],t:-(j*.03+q*.05)});});if(l.pure)fx.push({beam:l,t:0})});
+  r.lit.forEach(k=>{if(!G.lit[k]){G.lit[k]=1;G.score+=5}});const pure=r.lines.some(l=>l.pure);msg=pure?'纯光，照亮两旁':nl>1?nl+' 线齐亮':G.combo>1?'连亮 '+G.combo:'';mt=msg?1:0;
+  for(let q=0;q<2+nl+(pure?2:0);q++)tone(SCALE[Math.min(9,G.combo-1+q*2)],1.1,.07,q*.07)}else G.combo=0;
+ if(G.lit.every(x=>x)){G.over=true;ui();won();return true}
+ if(G.hand.every(p=>!p))G.hand=deal(G.b,G.R);ui();save();
+ if(!G.hand.some(p=>p&&spots(G.b,p.s).length)){G.over=true;ui();const me=G;setTimeout(()=>me==G&&G.over&&dlg('放不下了',`这扇窗亮了 ${G.lit.filter(x=>x).length} 格。${G.undo?'可以退一步换个放法。':''}`,G.undo?'退一步':'重做这扇窗',G.undo?undo:()=>begin(G.w),G.undo?'重做这扇窗':'',()=>begin(G.w),true),500)}
+ return true}
+let msg='',mt=0;
+function undo(){if(!G.prev||!G.undo)return;const s=JSON.parse(G.prev);Object.assign(G,s,{hand:s.hand.map(p=>p&&{s:SH[p.i],col:p.col}),prev:null,over:false,undo:G.undo-1});ui();save()}
+function won(){shine=.001;const w=G.w+1,sc=G.score;store.set('game',null);[0,2,4,5,7,9].forEach((n,i)=>tone(SCALE[n],2.4,.08,.3+i*.16));const me=G;setTimeout(()=>me==G&&dlg('窗亮了',`《${WIN[G.w%5].name}》完成，累计 ${sc} 分。`,'下一扇窗',()=>{shine=0;begin(w,sc)}),2300)}
+function tile(x,y,s,c,a=1){X.globalAlpha=a;const h=WIN[G.w%5].c[c];X.fillStyle='#120614';X.fillRect(x,y,s,s);const g=X.createLinearGradient(x,y,x+s,y+s);g.addColorStop(0,'#fff');g.addColorStop(.28,h);g.addColorStop(1,h);X.fillStyle=g;X.fillRect(x+2,y+2,s-4,s-4);X.fillStyle='#0000002e';X.beginPath();X.moveTo(x+s-2,y+2);X.lineTo(x+s-2,y+s-2);X.lineTo(x+2,y+s-2);X.fill();X.fillStyle=h;X.fillRect(x+s*.17,y+s*.17,s*.66,s*.66);X.fillStyle='#ffffff55';X.beginPath();X.moveTo(x+s*.17,y+s*.17);X.lineTo(x+s*.6,y+s*.17);X.lineTo(x+s*.17,y+s*.6);X.fill();X.globalAlpha=1}
+function ghost(){if(!drag)return null;const p=G.hand[drag.i],x=Math.round((drag.x-p.w/2*CS-BX)/CS),y=Math.round((drag.y-p.h/2*CS-BY)/CS);return fits(G.b,p.s,x,y)?[x,y]:null}
+const dims=p=>{p.w=Math.max(...p.s.c.map(a=>a[0]))+1;p.h=Math.max(...p.s.c.map(a=>a[1]))+1};
+function draw(dt){const k=cv.width/W;X.setTransform(k,0,0,k,0,0);X.clearRect(0,0,W,H);const S=CS*8;
+ if(shine)shine=Math.min(1,shine+dt*.7);
+ // 窗框
+ X.fillStyle='#0f0512';X.beginPath();X.roundRect(BX-9,BY-9,S+18,S+18,5);X.fill();X.strokeStyle='#8f6a4a';X.lineWidth=2;X.stroke();
+ for(let i=0;i<64;i++){const x=i%8,y=i>>3,px=BX+x*CS,py=BY+y*CS;X.globalAlpha=shine?Math.max(.5,shine):G.lit[i]?.62:.09;X.drawImage(art,x*92,y*92,92,92,px,py,CS,CS);X.globalAlpha=1;if(!shine){X.strokeStyle=G.lit[i]?'#0f0512':'#6b4569';X.lineWidth=1;X.strokeRect(px+.5,py+.5,CS-1,CS-1)}}
+ if(!shine)G.b.forEach((c,i)=>c&&tile(BX+i%8*CS,BY+(i>>3)*CS,CS,c));
+ const gh=ghost();if(gh){const p=G.hand[drag.i];p.s.c.forEach(([a,c])=>tile(BX+(gh[0]+a)*CS,BY+(gh[1]+c)*CS,CS,p.col,.45));for(const l of place(G.b,p.s,gh[0],gh[1],p.col).lines){X.strokeStyle=l.pure?'#fff':'#ffd87a';X.lineWidth=l.pure?4:3;l.h?X.strokeRect(BX,BY+l.i*CS,S,CS):X.strokeRect(BX+l.i*CS,BY,CS,S)}}
+ fx=fx.filter(f=>(f.t+=dt*2.2)<1);for(const f of fx){if(f.t<0){if(f.c)tile(BX+f.k%8*CS,BY+(f.k>>3)*CS,CS,f.c);continue}X.globalAlpha=1-f.t;
+  if(f.beam){const l=f.beam,w=CS*(1+4*f.t);X.fillStyle='#fff3c4';X.globalAlpha=(1-f.t)*.55;l.h?X.fillRect(BX,BY+(l.i+.5)*CS-w/2,S,w):X.fillRect(BX+(l.i+.5)*CS-w/2,BY,w,S)}
+  else{const z=CS*(1+f.t*.5),x=BX+(f.k%8+.5)*CS,y=BY+((f.k>>3)+.5)*CS;X.fillStyle='#fff3c4';X.fillRect(x-z/2,y-z/2,z,z)}X.globalAlpha=1}
+ if(mt>0){mt-=dt*.8;X.globalAlpha=Math.min(1,mt*3);X.font='700 32px "Noto Serif SC","Songti SC",serif';X.textAlign='center';X.lineWidth=8;X.strokeStyle='#210e26';X.strokeText(msg,W/2,BY+S/2-(1-mt)*30);X.fillStyle='#ffe9a8';X.fillText(msg,W/2,BY+S/2-(1-mt)*30);X.globalAlpha=1}
+ // 光落在台面上
+ if(shine){const g=X.createLinearGradient(0,BY+S,0,H);g.addColorStop(0,'#ffe9a866');g.addColorStop(1,'#ffe9a800');X.globalAlpha=shine;X.fillStyle=g;X.beginPath();X.moveTo(BX,BY+S+9);X.lineTo(BX+S,BY+S+9);X.lineTo(W+40,H);X.lineTo(-40,H);X.fill();X.globalAlpha=1}
+ if(!shine){X.fillStyle='#3a1a3caa';X.beginPath();X.roundRect(4,TY-78,W-8,156,8);X.fill()}
+ if(!shine)G.hand.forEach((p,i)=>{if(!p)return;dims(p);if(drag&&drag.i==i)return;const s=Math.min(25,118/p.w),ok=spots(G.b,p.s).length;p.s.c.forEach(([a,c])=>tile(handX(i)-p.w*s/2+a*s,TY-p.h*s/2+c*s,s,p.col,ok?1:.3))});
+ if(drag){const p=G.hand[drag.i];p.s.c.forEach(([a,c])=>tile(drag.x-p.w*CS/2+a*CS,drag.y-p.h*CS/2+c*CS,CS,p.col,.95))}
+ X.font='14px "Noto Serif SC","Songti SC",serif';X.textAlign='center';X.fillStyle='#d9bfd6';if(!shine){X.fillText('一条线上同色满 5 格，光会照亮旁边两条',W/2,TY+104);X.fillText(G.score+' 分',W/2,TY+128)}}
+const xy=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+const lift=(e,p)=>{const[x,y]=xy(e);return{x,y:y-(e.pointerType=='touch'?p.h*CS/2+34:0)}};
+cv.addEventListener('pointerdown',e=>{if(G.over||drag)return;const[x,y]=xy(e);if(y<TY-85)return;const i=Math.max(0,Math.min(2,Math.round((x-70)/130)));if(!G.hand[i])return;dims(G.hand[i]);try{cv.setPointerCapture(e.pointerId)}catch{}drag={i,...lift(e,G.hand[i])};tone(294,.1,.04)});
+cv.addEventListener('pointermove',e=>{if(drag)Object.assign(drag,lift(e,G.hand[drag.i]))});
+cv.addEventListener('pointerup',()=>{if(!drag)return;const g=ghost(),i=drag.i;drag=null;if(g)drop(i,...g)});cv.addEventListener('pointercancel',()=>drag=null);
+function dlg(h,p,a,fa,b,fb,dim){$('dh').textContent=h;$('dp').textContent=p;$('d1').textContent=a;$('d1').onclick=()=>{$('dlg').className='';fa()};$('d2').style.display=b?'':'none';$('d2').textContent=b||'';$('d2').onclick=()=>{$('dlg').className='';fb()};$('dlg').className=dim?'on dim':'on';$('d1').focus({preventScroll:true})}
+const how=()=>dlg('怎么玩','把玻璃片拖到窗框里。填满一行或一列，玻璃就化成光，点亮后面的彩窗。64 格全亮，这扇窗就完成了。每次发的三片都至少有一种全放下的办法。','开始',()=>store.set('seen',1),'重做这扇窗',()=>begin(G.w),true);
+$('help').onclick=how;$('undo').onclick=undo;$('snd').onclick=()=>{mute=!mute;store.set('mute',mute);ui()};
+function fit(){const b=$('wrap').getBoundingClientRect(),s=Math.min(b.width/W,b.height/H),d=Math.min(3,devicePixelRatio||1);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=W*s*d;cv.height=H*s*d}
+if(!load())begin(0);new ResizeObserver(fit).observe($('wrap'));fit();let last=0;const loop=t=>{draw(Math.min(.05,(t-last)/1000||0));last=t;requestAnimationFrame(loop)};requestAnimationFrame(loop);if(!store.get('seen'))how();
+window.__game={get G(){return G},drop,begin,won};
+}
+</script>
+</body></html>

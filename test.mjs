@@ -1,10 +1,6 @@
-// node test.mjs —— 抽出三个游戏的 core 逻辑，用机器人批量试玩
+// node test.mjs —— 抽出两个游戏的 core 逻辑，用机器人批量试玩
 import fs from 'fs';
 const core=(f,ex)=>new Function(fs.readFileSync(new URL(f,import.meta.url),'utf8').match(/<script id="core">([\s\S]*?)<\/script>/)[1]+`;return{${ex}}`)();
-{const A=core('caterpillar.html','makeLevel,bot,rng,pic,PICS');
- for(let i=0;i<A.PICS.length;i++){const p=A.pic(i);console.log(p.name);for(let y=0;y<p.n;y++)console.log(p.g.slice(y*p.n,y*p.n+p.n).map(c=>c||'·').join(' '))}
- for(let L=0;L<40;L++){const t=performance.now(),v=A.makeLevel(L),ms=performance.now()-t,cnt={};v.g.forEach(c=>c&&(cnt[c]=(cnt[c]||0)+1));v.lanes.flat().forEach(s=>cnt[s.c]-=s.n);if(Object.values(cnt).some(x=>x))throw Error('胃口总数不等于方块数 '+L);
-  const R=A.rng(L+1);let g=0,r=0;for(let i=0;i<200;i++){g+=A.bot(v,R,.15);r+=A.bot(v,R,1)}console.log('关',L+1,v.name,'虫',v.lanes.flat().length,'较优策略胜率',g/200,'乱点胜率',r/200,ms.toFixed(0)+'ms')}}
 {const B=core('light.html','fresh,deal,place,spots,rng,canAll,SH,N');
  const holes=b=>{let h=0;for(let i=0;i<64;i++)if(!b[i]){const x=i%8,y=i>>3;let o=0;if(x==0||b[i-1])o++;if(x==7||b[i+1])o++;if(y==0||b[i-8])o++;if(y==7||b[i+8])o++;h+=o*o}return h+b.filter(x=>x).length*2};
  for(const smart of[1,0])for(const w of[0,3,6]){let win=0,mv=[],bad=0;for(let s=0;s<60;s++){const R=B.rng(s*13+w+1);let b=B.fresh(w,R),lit=new Set,m=0,dead=false;

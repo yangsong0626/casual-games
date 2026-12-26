@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Doubleheader</title>
-<meta name="claude:search" content="Doubleheader is a daily word puzzle about compound words. Ten train cars are shuffled together; the player couples them behind two engines so each neighbouring pair makes a word or phrase, such as sun, light, house. Looks like a vintage railway travel poster with two trains climbing side by side.">
+<meta name="claude:search" content="Doubleheader is a daily word puzzle about compound words. Ten train cars are shuffled together; the player couples them behind two engines so each neighbouring pair makes a word or phrase, such as rain, coat, rack. Looks like a vintage railway travel poster with two trains climbing side by side.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&display=swap">
 <style>
@@ -70,7 +70,7 @@ const $=i=>document.getElementById(i),store={get(k,d){try{return JSON.parse(loca
 const now=()=>{const d=new Date();return Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,25))/864e5)};
 let G,AC;
 function tone(f,d=.2,at=0,t='triangle'){try{AC??=new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),q=AC.currentTime+at;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.09,q);g.gain.exponentialRampToValueAtTime(.001,q+d);o.connect(g).connect(AC.destination);o.start(q);o.stop(q+d)}catch{}}
-const RULE='Couple ten cars behind two engines. Each word joins the one above it, like SUN + LIGHT + HOUSE.';
+const RULE='Couple ten cars behind two engines. Each word joins the one above it, like RAIN + COAT + RACK.';
 function open(daily,n){n??=daily?now():Math.random()*1e6|0;const T=get(n),R=rng(n+99),s=daily&&store.get('day');G={daily,n,T,pool:shuf([...T[0].slice(1),...T[1].slice(1)],R),at:Array(10).fill(null),lock:Array(10).fill(false),sig:4,log:[],done:0,cur:0};
  if(s&&s.n==n)Object.assign(G,{at:s.at,lock:s.lock,sig:s.sig,log:s.log,done:s.done,cur:s.at.indexOf(null)});say(G.done?'':RULE);draw()}
 const save=()=>G.daily&&store.set('day',{n:G.n,at:G.at,lock:G.lock,sig:G.sig,log:G.log,done:G.done});

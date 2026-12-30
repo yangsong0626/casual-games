@@ -20,6 +20,7 @@ Seven small browser games. Each is one self-contained HTML file with no build st
 | [Doubleheader](en/doubleheader.html) | Daily word puzzle: couple ten cars into two chains of compound words |
 | [Good Nose](en/good-nose.html) | Daily logic puzzle: dogs point at buried bones, and puppies are always off by one |
 | [Clear Skies](en/clear-skies.html) | Launch comets in the right order to uncover a constellation |
+| [One Paw Up](lucky.html?lang=en) | You are the lucky cat on the counter: one paw calls guests in, the other collects their coins |
 
 ## Run and test
 

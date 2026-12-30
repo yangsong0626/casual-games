@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>举爪招财</title>
-<meta name="claude:search" content="举爪招财 is a one-screen arcade game about a maneki-neko (招财猫, lucky cat) on a shop counter. Hold one paw to call passers-by in, hold the other to sweep up the money, and avoid calling rats and freeloaders. Five short nights with upgrades, then endless nights. Vermilion, gold and jade folk-toy look, in Chinese.">
+<meta name="claude:search" content="举爪招财 is a one-screen arcade game about a maneki-neko (招财猫, lucky cat) on a shop counter. Hold one paw to call passers-by in, hold the other to sweep up the money, and avoid calling rats and freeloaders. Five short nights with upgrades, then endless nights. Vermilion, gold and jade folk-toy look, in Chinese and English.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Ma+Shan+Zheng&display=swap">
 <style>
 :root{color-scheme:light;--ink:#2b1210;--red:#d63a2a;--deep:#8f1f1b;--gold:#f7b93e;--rice:#fff3dc;--jade:#1f8274;
 --brush:"Ma Shan Zheng","Kaiti SC","STKaiti","KaiTi",serif;--sans:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
@@ -56,10 +56,17 @@ h1{font:400 min(22vw,14vh,128px)/1 var(--brush);margin:0;color:var(--rice);-webk
 .big{font:700 38px/1.2 var(--sans);font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){#bF.full{animation:none}}
 @media(max-height:620px){#pad button{height:72px;font-size:32px}#bF{height:70px!important;width:70px}.card{padding:14px}.card h2{font-size:34px}}
+html[lang=en]{--brush:"Lilita One","Ma Shan Zheng",sans-serif;--sans:system-ui,"Segoe UI",Roboto,"PingFang SC",sans-serif}
+[lang=en] h1{font-size:min(13vw,12vh,104px)}
+[lang=en] #pad button{font-size:28px}[lang=en] #bF{font-size:23px!important}
+[lang=en] .go{font-size:28px!important}[lang=en] .go.alt{font-size:21px!important}
+[lang=en] .card h2{font-size:34px}[lang=en] .ups b{font-size:22px}
+#bLang{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;background:var(--rice);border:3px solid var(--ink);border-radius:14px;min-height:46px;padding:0 14px;font-weight:700}
+@media(max-width:700px){#title{padding-top:calc(72px + env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
-<canvas id="cv" aria-label="招财猫的店铺"></canvas>
+<canvas id="cv"></canvas>
 <div id="hud" hidden>
   <div class="chip" id="nightChip">第1夜</div>
   <div class="chip" id="money"><i id="bar"></i><span id="coins">0</span><span id="goal">/ 90</span></div>
@@ -67,13 +74,14 @@ h1{font:400 min(22vw,14vh,128px)/1 var(--brush);margin:0;color:var(--rice);-webk
   <button class="chip" id="bPause" aria-label="暂停"><svg viewBox="0 0 22 22"><path d="M5 3h4v16H5zM13 3h4v16h-4z" fill="currentColor"/></svg></button>
 </div>
 <div id="pad" hidden>
-  <button class="paw" id="bC">招财<small>按住收钱</small></button>
+  <button class="paw" id="bC"></button>
   <button id="bF" aria-label="福气满了可以举双爪"><i></i><b>福</b></button>
-  <button class="paw" id="bG">招客<small>按住揽客</small></button>
+  <button class="paw" id="bG"></button>
 </div>
 <div class="panel show" id="title">
-  <div style="text-align:center"><h1>举爪招财</h1><p>一只爪子招客，一只爪子招财，不能一起举。</p></div>
+  <div style="text-align:center"><h1 id="tName">举爪招财</h1><p id="tSub"></p></div>
   <div style="text-align:center"><button class="go" id="bStart">开门迎客</button><p id="best"></p></div>
+  <button id="bLang"></button>
 </div>
 <div class="panel dim" id="modal"><div class="card" id="card"></div></div>
 
@@ -160,6 +168,14 @@ function offer(run,rnd=Math.random){const a=Object.keys(UPS).filter(k=>!run.ups.
 <script id="view">
 {
 const $=i=>document.getElementById(i),cv=$('cv');let X=cv.getContext('2d');
+// ---- 语言：地址里的 ?lang= 优先，其次上次选的，再看浏览器 ----
+const EN={nights:[['Grand opening','The neighbors heard about the new shop and came for a look.'],['Rats','Rats answer the paw too. Call one in and it runs off with every coin on the counter.'],['Rain','People hurry in the rain. Open the ring early.'],['Freeloaders','The ghost of poverty sits down, stays put and never pays.'],['Temple fair','The busiest night of the year, with plenty of big spenders.'],['Never closing','More troublemakers on the street every night.']],
+ ups:{black:['Black lacquer','Black cats ward off evil: the first two troublemakers each night run away'],gold:['Gold lacquer','Every guest leaves about a third more'],red:['Red lacquer','Guests eat 30% faster'],paw:['Long paw','The ring opens 40% faster'],seat:['Two more stools','Room for two more guests, so bigger combos'],koban:['Big gold coin','Collecting several piles at once pays even more'],fish:['Sea bream','Luck fills 50% faster'],bell:['Loud bell','People hear it and walk 20% slower']}};
+let lang=(()=>{const q=new URLSearchParams(location.search).get('lang');let s=null;try{s=JSON.parse(localStorage.getItem('jzzc.lang'))}catch{}
+ for(const l of[q,s])if(l==='zh'||l==='en')return l;return/^zh/i.test(navigator.language||'')?'zh':'en'})();
+const tr=(zh,en)=>lang==='en'?en:zh,pl=(n,w)=>n+' '+w+(n===1?'':'s');
+const nightName=n=>tr(nightOf(n).name,EN.nights[Math.min(n,6)-1][0]),nightNote=n=>tr(nightOf(n).note,EN.nights[Math.min(n,6)-1][1]);
+const upName=k=>tr(UPS[k].n,EN.ups[k][0]),upDesc=k=>tr(UPS[k].d,EN.ups[k][1]);
 const INK='#2b1210',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let W=400,H=800,S=1,DPR=1,L={};
 let run=newRun(),g=null,mode='title',paused=false,T=0,fx=[],shake=0,flick={G:0,C:0},arm={G:0,C:0},both=0,shown=0,say='',sayT=0,ups=[];
@@ -172,7 +188,7 @@ addEventListener('resize',size);size();
 // ---- 画笔 ----
 function P(fill,f,lw=3,st=INK){X.beginPath();f();if(fill){X.fillStyle=fill;X.fill()}if(lw){X.lineWidth=lw;X.strokeStyle=st;X.lineJoin=X.lineCap='round';X.stroke()}}
 const E=(x,y,a,b,r=0)=>X.ellipse(x,y,a,b,r,0,7),RR=(x,y,w,h,r)=>X.roundRect(x,y,w,h,r);
-function txt(s,x,y,sz,c,font='brush',ol=0,al='center'){X.font=(font==='brush'?'':'800 ')+sz+'px '+(font==='brush'?'"Ma Shan Zheng","Kaiti SC",STKaiti,KaiTi,serif':'"PingFang SC","Noto Sans SC",system-ui,sans-serif');X.textAlign=al;X.textBaseline='middle';
+function txt(s,x,y,sz,c,font='brush',ol=0,al='center'){X.font=(font==='brush'?'':'800 ')+sz+'px '+(font==='brush'?(lang==='en'?'"Lilita One",':'')+'"Ma Shan Zheng","Kaiti SC",STKaiti,KaiTi,serif':'"PingFang SC","Noto Sans SC",system-ui,sans-serif');X.textAlign=al;X.textBaseline='middle';
  if(ol){X.lineWidth=ol;X.strokeStyle=INK;X.lineJoin='round';X.strokeText(s,x,y)}X.fillStyle=c;X.fillText(s,x,y)}
 
 function coin(x,y,r,sq=1){P('#f7b93e',()=>E(x,y,r*sq,r),2.5);if(sq>.5)P('#d63a2a',()=>X.rect(x-r*.28*sq,y-r*.28,r*.56*sq,r*.56),1.8)}
@@ -282,7 +298,7 @@ function scene(){
  const n=Math.max(4,Math.round(W/110)),cw=W/n,ny=Math.max(74,L.table-238),nh=62;
  if(mode!=='title'&&L.table>200){P('#5a1414',()=>X.rect(-5,ny-9,W+10,10));
  for(let i=0;i<n;i++){const s=calm?0:Math.sin(T*1.6+i)*3;P('#1f8274',()=>{X.moveTo(i*cw+3,ny);X.lineTo(i*cw+cw-3,ny);X.lineTo(i*cw+cw-3+s,ny+nh);X.quadraticCurveTo(i*cw+cw/2+s,ny+nh+7,i*cw+3+s,ny+nh);X.closePath()});if(n%2||i<n)txt('开门大吉财源广进'[i%8],i*cw+cw/2+s*.5,ny+nh/2,36,'#fff3dc')}}
- if(mode==='title'&&W<=620)for(const s of[-1,1])lantern(W/2+s*W*.33,Math.max(150,L.table-170),1.15,s<0?'招':'财');
+ if(mode==='title'&&W<=620)for(const s of[-1,1])lantern(W/2+s*W*.33,Math.max(196,L.table-120),1,s<0?'招':'财');
  if(W>620){const k=L.hs+Math.min(70,(W/2-L.hs)*.5);for(const s of[-1,1])lantern(W/2+s*Math.min(k,W/2-60),mode==='title'?L.table-150:ny+nh+10,mode==='title'?1.1:.78,s<0?'招':'财')}
  // 客人
  if(g){for(const q of g.seats){const v=q.who;if(v&&v.st==='eat')person(sx(q.u),L.table+2,v.type,v.look,{bust:true,eat:v.type==='broke'?0:v.t,mood:v.type==='broke'?0:1,sc:1})}
@@ -301,7 +317,7 @@ function scene(){
  // 桌上
  if(g){for(const q of g.seats){const x=sx(q.u),hit=g.hold==='C'&&q.coin&&Math.abs(q.u)<=radius(g);
    if(q.who&&q.who.st==='eat'&&q.who.type!=='broke')bowl(x,L.table+8,T,q.who.t/q.who.need);
-   else if(q.who&&q.who.st==='eat')txt('没钱',x,L.table+7,17,'#8f1f1b','sans');
+   else if(q.who&&q.who.st==='eat')txt(tr('没钱','broke'),x,L.table+7,17,'#8f1f1b','sans');
    else if(q.coin)pile(x,L.table+10-(hit?7+Math.sin(T*18)*3:0),q.rich,q.age);
    else P('rgba(90,20,20,.35)',()=>E(x,L.table+7,15,5),0)}}
  // 猫座 + 猫
@@ -312,8 +328,8 @@ function scene(){
   for(const w of[...g.walkers].sort((a,b)=>a.lane-b.lane)){const x=ux(w.u),y=laneY(w.lane),hit=!w.no&&Math.abs(w.u)<=r,bad=w.type==='rat'||w.type==='broke';
    P('rgba(10,40,36,.35)',()=>E(x,y,26,7),0);
    person(x,y-(hit?6:0),w.type,w.look,{walk:T*Math.abs(w.v)*28,dir:Math.sign(w.v),umb:rain&&(w.type==='ok'||w.type==='rich'),mood:w.no?-1:hit?1:0,sc:.92});
-   if(hit)bubble(x,y-(rain?142:112),bad?'×':'来!',bad?'#ff7a66':'#fff3dc');
-   else if(w.no)bubble(x,y-112,w.scared?'怕!':'满座',w.scared?'#7fd6c0':'#fff3dc')}
+   if(hit)bubble(x,y-(rain?142:112),bad?'×':tr('来!','Come!'),bad?'#ff7a66':'#fff3dc');
+   else if(w.no)bubble(x,y-112,w.scared?tr('怕!','Eek!'):tr('满座','Full'),w.scared?'#7fd6c0':'#fff3dc')}
   for(const v of g.guests)if(v.st==='come'||v.type==='rat'){
    const k=Math.min(1,v.t/.8),x0=ux(v.from),y0=laneY(v.lane);
    if(v.type==='rat'){if(v.st==='come'){if(v.t<.8)person(x0+(sx(-.95)-x0)*k,y0+(L.table-y0)*k-Math.sin(k*3.14)*90,'rat',0,{walk:T*20,dir:1,sc:.85});
@@ -322,7 +338,7 @@ function scene(){
    else{const tx=sx(v.seat.u);person(x0+(tx-x0)*k,y0+(L.table+6-y0)*k-Math.sin(k*3.14)*110,v.type,v.look,{walk:T*16,dir:Math.sign(tx-x0)||1,mood:1,sc:.95})}}}
  if(rain){X.strokeStyle='rgba(230,250,255,.5)';X.lineWidth=2;X.beginPath();for(let i=0;i<70;i++){const x=(i*97.3+T*-120)%(W+60),y=(i*61.7+T*900)%(H+40)-20;const xx=x<0?x+W+60:x;X.moveTo(xx,y);X.lineTo(xx-5,y+20)}X.stroke()}
 }
-function bubble(x,y,s,c){const w=s.length>1&&s!=='来!'&&s!=='怕!'?46:32;P(c,()=>RR(x-w/2,y-13,w,25,9),2.5);txt(s,x,y,16,INK,'sans')}
+function bubble(x,y,s,c){X.font='800 16px "PingFang SC","Noto Sans SC",system-ui,sans-serif';const w=Math.max(32,X.measureText(s).width+14);P(c,()=>RR(x-w/2,y-13,w,25,9),2.5);txt(s,x,y,16,INK,'sans')}
 function drawFx(dt){fx=fx.filter(f=>(f.t+=dt)<f.d);
  for(const f of fx){if(f.t<0)continue;const k=f.t/f.d;
   if(f.k==='coin'){const e=k*k;coin(f.x+(f.x2-f.x)*e+Math.sin(k*3.14)*f.b,f.y+(f.y2-f.y)*e-Math.sin(k*3.14)*50,11,Math.abs(Math.cos(k*14+f.b)))}
@@ -342,16 +358,16 @@ function music(){if(!AC||mute||mode!=='play'||paused||AC.state!=='running'){next
 function events(){for(const e of g.ev.splice(0)){
  if(e.e==='press')note(e.k==='G'?330:440,.12,.05);
  else if(e.e==='miss')note(180,.1,.05);
- else if(e.e==='call'){flick.G=.4;const r=.13;fx.push({k:'ring',x:W/2,y:L.street+2,r:lastR*L.hw,h:36,c:'#c9fff0',t:0,d:.35});for(let i=0;i<Math.min(5,e.n);i++)note(PEN[4+i],.15,.08,'triangle',i*.06);if(e.n>=3)pop('一招'+'〇一二三四五六七八'[Math.min(8,e.n)]+'客',W/2,L.street-120,'#c9fff0',34,'brush')}
- else if(e.e==='collect'||e.e==='fever'){flick.C=.4;const big=e.e==='fever';if(big){both=1.6;shake=calm?0:10;pop('双爪齐举！',W/2,L.table+40,'#f7b93e',58,'brush');for(let i=0;i<8;i++)note(PEN[i+2],.3,.09,'triangle',i*.05)}
+ else if(e.e==='call'){flick.G=.4;const r=.13;fx.push({k:'ring',x:W/2,y:L.street+2,r:lastR*L.hw,h:36,c:'#c9fff0',t:0,d:.35});for(let i=0;i<Math.min(5,e.n);i++)note(PEN[4+i],.15,.08,'triangle',i*.06);if(e.n>=3)pop(tr('一招'+'〇一二三四五六七八'[Math.min(8,e.n)]+'客',e.n+' guests!'),W/2,L.street-120,'#c9fff0',34,'brush')}
+ else if(e.e==='collect'||e.e==='fever'){flick.C=.4;const big=e.e==='fever';if(big){both=1.6;shake=calm?0:10;pop(tr('双爪齐举！','Both paws up!'),W/2,L.table+40,'#f7b93e',tr(58,50),'brush');for(let i=0;i<8;i++)note(PEN[i+2],.3,.09,'triangle',i*.05)}
   e.us.forEach((q,j)=>{for(let i=0;i<Math.min(6,2+q.n/2);i++)fx.push({k:'coin',x:sx(q.u),y:L.table-8,x2:W/2,y2:30,b:(i-2)*16,t:-j*.05-i*.04,d:.6});note(PEN[Math.min(10,4+j)],.18,.1,'square',j*.05)});
-  if(e.v)pop('+'+e.v,W/2,L.table-62,'#ffd35c',32+Math.min(24,e.n*4));if(e.n>1&&!big)pop(e.n+'堆 ×'+e.m,W/2,L.table-104,'#fff3dc',24)}
- else if(e.e==='ratIn'){pop('招来耗子了！',W/2,L.street-125,'#ff9b8a',30);note(220,.4,.1,'sawtooth',0,110)}
- else if(e.e==='steal'){if(e.s){pop('被卷走 '+e.s,W/2,L.table-70,'#ff9b8a',34);shake=calm?0:8;note(160,.4,.12,'sawtooth',0,60)}else pop('耗子扑了个空',W/2,L.table-70,'#c9fff0',28)}
- else if(e.e==='scare'){pop('辟邪',ux(e.u),L.street-140,'#c9fff0',34,'brush');note(700,.2,.08,'square',0,300)}
+  if(e.v)pop('+'+e.v,W/2,L.table-62,'#ffd35c',32+Math.min(24,e.n*4));if(e.n>1&&!big)pop(e.n+tr('堆 ×',' piles ×')+e.m,W/2,L.table-104,'#fff3dc',24)}
+ else if(e.e==='ratIn'){pop(tr('招来耗子了！','You called a rat!'),W/2,L.street-125,'#ff9b8a',30);note(220,.4,.1,'sawtooth',0,110)}
+ else if(e.e==='steal'){if(e.s){pop(tr('被卷走 ','Stolen: ')+e.s,W/2,L.table-70,'#ff9b8a',34);shake=calm?0:8;note(160,.4,.12,'sawtooth',0,60)}else pop(tr('耗子扑了个空','Nothing to steal'),W/2,L.table-70,'#c9fff0',28)}
+ else if(e.e==='scare'){pop(tr('辟邪','Shoo!'),ux(e.u),L.street-140,'#c9fff0',34,'brush');note(700,.2,.08,'square',0,300)}
  else if(e.e==='full')note(200,.12,.06);
  else if(e.e==='pay')note(1175,.12,.05,'square');
- else if(e.e==='tired'){pop('爪子酸了',W/2,L.cat-250,'#ff9b8a',30);note(300,.35,.08,'triangle',0,140)}
+ else if(e.e==='tired'){pop(tr('爪子酸了','Tired paw'),W/2,L.cat-250,'#ff9b8a',30);note(300,.35,.08,'triangle',0,140)}
  else if(e.e==='end')finish()}}
 
 // ---- 流程 ----
@@ -363,11 +379,11 @@ function hide(){$('modal').classList.remove('show')}
 function mini(id,f,w=96,h=110){const c=$(id);if(!c)return;c.width=w*2;c.height=h*2;const m=X_swap(c.getContext('2d'));X.scale(2,2);f();X_swap(m)}
 function X_swap(n){const o=X;X=n;return o}
 function intro(){save();const n=run.night,c=nightOf(n);
- const bad=n===2||n===4;const who=n===1?[['ok','街坊，给 3 文'],['rich','财主，给 10 文']]:n===2?[['rat','耗子，卷走桌上所有钱']]:n===4?[['broke','穷神，占座不给钱']]:n===5?[['rich','财主多'],['rat','耗子'],['broke','穷神']]:[];
- g=newNight(run);shown=0;fx=[];held.length=0;btns();
- show(`<h2>第${n}夜 · ${c.name}</h2><p>${c.note}</p>${who.length?`<div class="pics">${who.map((w,i)=>`<figure><canvas id="pc${i}"></canvas>${w[1]}</figure>`).join('')}</div>`:''}
- ${n===1?'<p>一起收的钱堆越多，加成越高。但钱不收走，凳子就空不出来。</p>':''}
- <p><b>${c.time} 秒内赚到 ${c.goal} 文</b></p><div class="row"><button class="go" id="mGo">开张</button></div>`);
+ const bad=n===2||n===4;const who=n===1?[['ok',tr('街坊，给 3 文','Neighbor, pays 3')],['rich',tr('财主，给 10 文','Big spender, pays 10')]]:n===2?[['rat',tr('耗子，卷走桌上所有钱','Rat, steals every coin')]]:n===4?[['broke',tr('穷神，占座不给钱','Freeloader, never pays')]]:n===5?[['rich',tr('财主多','Big spenders')],['rat',tr('耗子','Rats')],['broke',tr('穷神','Freeloaders')]]:[];
+ g=newNight(run);shown=0;fx=[];held.length=0;btns();hud();
+ show(`<h2>${tr(`第${n}夜 · `,`Night ${n}: `)}${nightName(n)}</h2><p>${nightNote(n)}</p>${who.length?`<div class="pics">${who.map((w,i)=>`<figure><canvas id="pc${i}"></canvas>${w[1]}</figure>`).join('')}</div>`:''}
+ ${n===1?`<p>${tr('一起收的钱堆越多，加成越高。但钱不收走，凳子就空不出来。','The more piles you collect at once, the bigger the bonus. But a stool stays taken until its coins are collected.')}</p>`:''}
+ <p><b>${tr(`${c.time} 秒内赚到 ${c.goal} 文`,`Earn ${c.goal} coins in ${c.time} seconds`)}</b></p><div class="row"><button class="go" id="mGo">${tr("开张","Open up")}</button></div>`);
  who.forEach((w,i)=>mini('pc'+i,()=>person(48,104,w[0],i*7+1,{sc:.98,mood:1})));
  $('mGo').onclick=()=>{audio();hide();mode='play';ui();hud()}}
 function finish(){const ok=g.coins>=g.c.goal;endT=1;mode='ending';
@@ -375,26 +391,36 @@ function finish(){const ok=g.coins>=g.c.goal;endT=1;mode='ending';
   run.total+=g.coins;const rec=store.get('best')||{night:0,total:0};store.set('best',{night:Math.max(rec.night,run.night),total:Math.max(rec.total,run.total)});
   [523,659,784,1047].forEach((f,i)=>note(f,.3,.1,'triangle',i*.1));
   if(run.night===5)return win();pick()},1100)}
-const stat=()=>`<p class="big">${g.coins} 文</p><p>接待 ${g.served} 位，一次最多收 ${g.best} 堆</p>`;
+const stat=()=>`<p class="big">${tr(g.coins+" 文",pl(g.coins,"coin"))}</p><p>${tr(`接待 ${g.served} 位，一次最多收 ${g.best} 堆`,`${pl(g.served,"guest")} served, best haul ${pl(g.best,"pile")}`)}</p>`;
 function lose(){note(220,.5,.1,'triangle',0,110);const d=g.c.goal-g.coins;
- show(`<h2>还差 ${d} 文</h2>${stat()}<p>${g.best<3?'多攒几堆再收，三堆一起收就是双倍。':'光圈放大些再松手，一次多招几位。'}</p><div class="row"><button class="go" id="mGo">再来这一夜</button><button class="go alt" id="mHome">回门口</button></div>`);
+ show(`<h2>${tr(`还差 ${d} 文`,`${pl(d,'coin')} short`)}</h2>${stat()}<p>${g.best<3?tr('多攒几堆再收，三堆一起收就是双倍。','Let the piles build up. Three at once pays double.'):tr('光圈放大些再松手，一次多招几位。','Let the ring grow before you let go, and call in more people at once.')}</p><div class="row"><button class="go" id="mGo">${tr("再来这一夜","Try again")}</button><button class="go alt" id="mHome">${tr("回门口","Main menu")}</button></div>`);
  $('mGo').onclick=()=>{audio();hide();intro()};$('mHome').onclick=home}
 function pick(){const a=offer(run);if(!a.length){run.night++;return intro()}
- show(`<h2>今夜过关</h2>${stat()}<p>老板高兴，给你添一样东西：</p><div class="ups">${a.map((k,i)=>`<button data-k="${k}"><canvas id="uc${i}"></canvas><div><b>${UPS[k].n}</b><span>${UPS[k].d}</span></div></button>`).join('')}</div>`);
+ show(`<h2>${tr("今夜过关","Night cleared")}</h2>${stat()}<p>${tr("老板高兴，给你添一样东西：","The owner is pleased. Pick a gift:")}</p><div class="ups">${a.map((k,i)=>`<button data-k="${k}"><canvas id="uc${i}"></canvas><div><b>${upName(k)}</b><span>${upDesc(k)}</span></div></button>`).join('')}</div>`);
  a.forEach((k,i)=>mini('uc'+i,()=>icon(k),64,64));
  $('card').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{note(784,.2,.1);run.ups.push(b.dataset.k);run.night++;intro()})}
-function win(){show(`<h2>财源滚滚</h2>${stat()}<p>五夜一共赚了</p><p class="big" style="color:#b3261f">${run.total} 文</p><p>隔壁几条街的老板，都来打听你是哪家请的猫。</p><div class="row"><button class="go" id="mGo">不打烊</button><button class="go alt" id="mHome">回门口</button></div>`);
+function win(){show(`<h2>${tr("财源滚滚","Rolling in it")}</h2>${stat()}<p>${tr("五夜一共赚了","Five nights brought in")}</p><p class="big" style="color:#b3261f">${tr(run.total+" 文",pl(run.total,"coin"))}</p><p>${tr("隔壁几条街的老板，都来打听你是哪家请的猫。","Shopkeepers from streets away are asking where this cat came from.")}</p><div class="row"><button class="go" id="mGo">${tr("不打烊","Keep going")}</button><button class="go alt" id="mHome">${tr("回门口","Main menu")}</button></div>`);
  $('mGo').onclick=()=>pick();$('mHome').onclick=()=>{run=newRun();save();home()}}
 function home(){hide();g=null;mode='title';$('title').classList.add('show');ui();titleUi()}
-function titleUi(){const b=store.get('best'),s=store.get('run');$('bStart').textContent=s&&s.night>1?`接着第${s.night}夜`:'开门迎客';
- $('best').innerHTML='';if(b)$('best').textContent=`最远到第${b.night}夜，最多赚过 ${b.total} 文`;
- let r=$('bNew');if(s&&s.night>1){if(!r){r=document.createElement('button');r.id='bNew';r.className='go alt';r.style.marginLeft='10px';r.textContent='从头来';$('bStart').after(r);r.onclick=()=>{run=newRun();begin()}}}else r?.remove()}
+function titleUi(){const b=store.get('best'),s=store.get('run');$('bStart').textContent=s&&s.night>1?tr(`接着第${s.night}夜`,`Continue night ${s.night}`):tr('开门迎客','Open the shop');
+ $('best').innerHTML='';if(b)$('best').textContent=tr(`最远到第${b.night}夜，最多赚过 ${b.total} 文`,`Best: night ${b.night}, ${pl(b.total,'coin')}`);
+ let r=$('bNew');if(s&&s.night>1){if(!r){r=document.createElement('button');r.id='bNew';r.className='go alt';r.style.marginLeft='10px';$('bStart').after(r);r.onclick=()=>{run=newRun();begin()}}r.textContent=tr('从头来','Start over')}else r?.remove()}
+function langUi(){document.documentElement.lang=tr('zh-CN','en');document.title=tr('举爪招财','One Paw Up');
+ $('tName').textContent=document.title;$('tSub').textContent=tr('一只爪子招客，一只爪子招财，不能一起举。','One paw calls guests, one paw collects coins. Never both at once.');
+ $('bC').innerHTML=tr('招财<small>按住收钱</small>','Collect<small>hold for coins</small>');$('bG').innerHTML=tr('招客<small>按住揽客</small>','Invite<small>hold for guests</small>');
+ $('bF').lastChild.textContent=tr('福','Luck');$('bF').setAttribute('aria-label',tr('福气满了可以举双爪','Raise both paws when luck is full'));
+ cv.setAttribute('aria-label',tr('招财猫的店铺','The lucky cat\'s shop'));$('bPause').setAttribute('aria-label',tr('暂停','Pause'));
+ $('bLang').textContent=tr('English','中文');$('bLang').lang=tr('en','zh-CN')}
+function setLang(l){lang=l;store.set('lang',l);try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(null,'',u)}}catch{}langUi();titleUi();hud()}
+$('bLang').onclick=()=>setLang(tr('en','zh'));
 function save(){store.set('run',run)}
 function begin(){audio();$('title').classList.remove('show');intro()}
 $('bStart').onclick=()=>{const s=store.get('run');run=s&&Array.isArray(s.ups)&&s.night>0?{night:s.night,ups:s.ups.filter(k=>UPS[k]),total:s.total||0}:newRun();begin()};
-function pause(){if(mode!=='play'||paused)return;paused=true;if(g)g.hold=null;held.length=0;btns();
- show(`<h2>歇一歇</h2><p>键盘：← 招财，→ 招客，空格举双爪</p><div class="row"><button class="go" id="mGo">继续</button><button class="go alt" id="mSnd">${mute?'打开声音':'关掉声音'}</button><button class="go alt" id="mHome">回门口</button></div>`);
- $('mGo').onclick=()=>{audio();hide();paused=false;mode='play';ui()};$('mSnd').onclick=()=>{mute=!mute;store.set('mute',mute);$('mSnd').textContent=mute?'打开声音':'关掉声音'};$('mHome').onclick=()=>{paused=false;home()}}
+function pause(){if(mode!=='play'||paused)return;paused=true;if(g)g.hold=null;held.length=0;btns();pauseUi()}
+const sndText=()=>mute?tr('打开声音','Sound on'):tr('关掉声音','Sound off');
+function pauseUi(){
+ show(`<h2>${tr('歇一歇','Paused')}</h2><p>${tr('键盘：← 招财，→ 招客，空格举双爪','Keys: ← collect, → invite, space for both paws')}</p><div class="row"><button class="go" id="mGo">${tr("继续","Resume")}</button><button class="go alt" id="mLang">${tr("English","中文")}</button><button class="go alt" id="mSnd">${sndText()}</button><button class="go alt" id="mHome">${tr("回门口","Main menu")}</button></div>`);
+ $('mGo').onclick=()=>{audio();hide();paused=false;mode='play';ui()};$('mLang').onclick=()=>{setLang(tr('en','zh'));pauseUi()};$('mSnd').onclick=()=>{mute=!mute;store.set('mute',mute);$('mSnd').textContent=sndText()};$('mHome').onclick=()=>{paused=false;home()}}
 $('bPause').onclick=pause;addEventListener('visibilitychange',()=>document.hidden&&pause());
 
 function icon(k){X.save();X.translate(32,32);
@@ -425,12 +451,12 @@ for(const n of['contextmenu','selectstart','dragstart'])addEventListener(n,e=>e.
 
 const memo={};function put(id,v){if(memo[id]!==v){memo[id]=v;$(id).textContent=v}}
 function hud(){if(!g)return;shown+=(g.coins-shown)*.2;if(Math.abs(g.coins-shown)<.6)shown=g.coins;
- put('nightChip','第'+g.run.night+'夜');put('coins',''+Math.round(shown));put('goal',g.coins>=g.c.goal?'够了，继续赚':'/ '+g.c.goal+' 文');put('clock',Math.ceil(g.t)+'秒');
+ put('nightChip',tr('第'+g.run.night+'夜','Night '+g.run.night));put('coins',''+Math.round(shown));put('goal',g.coins>=g.c.goal?tr('够了，继续赚','Goal met!'):'/ '+g.c.goal+tr(' 文',''));put('clock',Math.ceil(g.t)+tr('秒','s'));
  $('clock').style.background=g.t<10?'#ff9b8a':'';$('bar').style.width=Math.min(100,g.coins/g.c.goal*100)+'%';
  const f=g.luck/LUCK;$('bF').firstChild.style.height=f*100+'%';$('bF').classList.toggle('full',f>=1)}
 function hint(){if(!g||mode!=='play')return;let s='';
- if(g.tut===1)s='按住右边「招客」，光圈罩住路人就松手';else if(g.tut===3)s='客人在吃，吃完会把钱放桌上';else if(g.tut===2)s='按住左边「招财」，光圈罩住钱就松手';
- else if(g.luck>=LUCK)s='福气满了，点中间的「福」';
+ if(g.tut===1)s=tr('按住右边「招客」，光圈罩住路人就松手','Hold Invite, let go over passers-by');else if(g.tut===3)s=tr('客人在吃，吃完会把钱放桌上','They pay when they finish eating');else if(g.tut===2)s=tr('按住左边「招财」，光圈罩住钱就松手','Hold Collect, let go over the coins');
+ else if(g.luck>=LUCK)s=tr('福气满了，点中间的「福」','Luck is full: tap the middle button');
  if(!s)return;X.font='800 17px "PingFang SC",sans-serif';const w=Math.min(W-16,X.measureText(s).width+28),y=Math.max(74,L.table-238)+62+30;P('#fff3dc',()=>RR(W/2-w/2,y-18,w,36,12),3);txt(s,W/2,y+1,17,INK,'sans')}
 
 let last=performance.now();
@@ -442,7 +468,7 @@ function tick(dt){if(!paused)T+=dt;
  both=Math.max(0,both-dt);shake=Math.max(0,shake-dt*24);
  X.setTransform(S*DPR,0,0,S*DPR,0,0);if(shake)X.translate(Math.sin(T*70)*shake,Math.cos(T*57)*shake*.6);
  scene();drawFx(dt);hint();hud();music()}
-ui();titleUi();document.fonts?.load('40px "Ma Shan Zheng"','招财福开门大吉源广进一二三四五六七八客双爪齐举辟邪判').catch(()=>{});
+langUi();ui();titleUi();document.fonts?.load('40px "Lilita One"').catch(()=>{});document.fonts?.load('40px "Ma Shan Zheng"','招财福开门大吉源广进一二三四五六七八客双爪齐举辟邪判').catch(()=>{});
 requestAnimationFrame(frame);
 window.__t={get g(){return g},get run(){return run},get mode(){return mode},tick,down,up,lucky,set(r){run=r;intro()}};
 }

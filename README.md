@@ -1,6 +1,6 @@
 # Casual Games · 休闲小游戏
 
-Six small browser puzzles. Each is one self-contained HTML file with no build step: open it and play. 每个游戏都是一个 HTML 文件，直接打开就能玩。
+Seven small browser games. Each is one self-contained HTML file with no build step: open it and play. 每个游戏都是一个 HTML 文件，直接打开就能玩。
 
 **Play / 在线玩: https://yangsong0626.github.io/casual-games/**
 
@@ -11,6 +11,7 @@ Six small browser puzzles. Each is one self-contained HTML file with no build st
 | [虫虫点菜](menu.html) | 画出虫虫的路线，按菜单顺序吃光一桌菜 |
 | [一窗光](light.html) | 摆玻璃片，填满一行或一列就点亮背后的彩窗 |
 | [谁是狐狸](fox.html) | 每日推理：人说真话，狐狸说假话 |
+| [举爪招财](lucky.html) | 你是柜台上的招财猫：一只爪子招客，一只爪子收钱，别把耗子招进来 |
 
 ## English
 
@@ -35,6 +36,10 @@ node menu.test.mjs
 ```
 
 ```bash
+node lucky.test.mjs
+```
+
+```bash
 node en/test.mjs
 ```
 
@@ -46,4 +51,4 @@ node en/good-nose.test.mjs yards 0 60
 node en/good-nose.test.mjs daily 0 366
 ```
 
-The tests load each game's own logic and check that generated levels can be solved. Web fonts come from Google Fonts; offline, the games fall back to system fonts.
+The tests load each game's own logic and check that generated levels can be solved; `lucky.test.mjs` instead has bots play each night and prints how often they reach the goal. Web fonts come from Google Fonts; offline, the games fall back to system fonts.

@@ -97,7 +97,7 @@ text-shadow:0 6px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 v
 
 <section class="panel dim" id="pause"><div class="card">
  <h2 id="pT"></h2>
- <div class="rows"><button class="go" id="bResume"></button><button class="go c" id="bHome"></button></div>
+ <div class="rows"><button class="go" id="bResume"></button><button class="go c" id="bMusic"></button><button class="go c" id="bHome"></button></div>
 </div></section>
 
 <section class="panel dim" id="over"><div class="card">
@@ -342,19 +342,81 @@ function marker(y,label,col,right){const vw=SW/S/2;X.strokeStyle=col;X.lineWidth
  X.font='700 15px Fredoka,sans-serif';const w=X.measureText(label).width+16,x=right?vw-w-8:-vw+8;X.fillStyle=col;X.beginPath();X.roundRect(x,y-13,w,26,13);X.fill();X.fillStyle='#fff';X.textAlign='left';X.fillText(label,x+8,y+1)}
 
 // ---- 声音 ----
-let AC=null,muted=!!store.get('mute');
-function audio(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch{}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}
-function tone(f0,f1,dur,type,vol,delay){if(muted||!AC)return;const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';
- o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.2,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+dur);
- o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}
+// 全部现场合成，不带音频文件。三路总线（音效、音乐、环境）→ 压限器；另有一路短混响
+let AC=null,bus=null,ends=[],muted=!!store.get('mute'),tuneOff=!!store.get('tuneOff'),nextB=0,beat=0,birdT=3,wasReady=false;
+const on=()=>AC&&bus&&!muted&&(AC.state==='running'||!!AC.startRendering);
+function audio(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch{} // iPhone 静音键下也出声
+ if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();wire()}catch{AC=null}if(AC&&AC.state!=='running'&&!document.hidden)AC.resume().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!AC||AC.startRendering)return;if(document.hidden)AC.suspend().catch(()=>{});else AC.resume().catch(()=>{})});
+function wire(){const c=AC,m=c.createGain(),cp=c.createDynamicsCompressor();m.gain.value=.68;cp.threshold.value=-14;cp.knee.value=10;cp.ratio.value=5;cp.attack.value=.003;cp.release.value=.15;m.connect(cp).connect(c.destination);
+ const way=v=>{const n=c.createGain();n.gain.value=v;n.connect(m);return n};
+ const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ const ib=c.createBuffer(2,Math.floor(c.sampleRate*1.2),c.sampleRate);for(let h=0;h<2;h++){const d=ib.getChannelData(h);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
+ const sfx=way(1),bgm=way(.5),amb=way(1),rev=c.createConvolver(),wet=way(.28);rev.buffer=ib;rev.connect(wet);
+ const loop=(type,f,q)=>{const n=c.createBufferSource(),b=c.createBiquadFilter(),a=c.createGain();n.buffer=nb;n.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;a.gain.value=0;n.connect(b).connect(a).connect(amb);n.start();return{a,b,v:-1}};
+ bus={sfx,bgm,amb,rev,nb,out:cp,wind:loop('lowpass',420,.5),snore:loop('bandpass',330,2.2)};ends=[]}
+function env(d,v,at,out,att=.005){const t=AC.currentTime+at,a=AC.createGain();a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+att);a.gain.exponentialRampToValueAtTime(.0005,t+d);a.connect(out||bus.sfx);return a}
+const room=()=>{if(!on())return false;if(AC.startRendering||ends.length<80)return true;const t=AC.currentTime;ends=ends.filter(x=>x>t);return ends.length<80};
+function run1(n,t,d){ends.push(t+d);n.start(t);n.stop(t+d+.03)}
+function note(f,d=.2,v=.1,ty='sine',at=0,to,out,att){if(!room())return;const t=AC.currentTime+at,o=AC.createOscillator(),a=env(d,v,at,out,att);o.type=ty;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);o.connect(a);run1(o,t,d);return a}
+function hiss(d,v,f,at=0,to,q=.8,type='bandpass',out){if(!room())return;const t=AC.currentTime+at,n=AC.createBufferSource(),b=AC.createBiquadFilter(),a=env(d,v,at,out);n.buffer=bus.nb;n.loop=true;n.loopStart=Math.random();n.loopEnd=2;b.type=type;b.Q.value=q;b.frequency.setValueAtTime(f,t);if(to)b.frequency.exponentialRampToValueAtTime(to,t+d);n.connect(b).connect(a);run1(n,t,d)}
+const jig=(x,p=.05)=>x*(1+(Math.random()*2-1)*p);
+// 果冻落地：一声闷响，再一声越晃越小的「啵嘤」
+function squish(p=1,v=.2,at=0){if(!room())return;note(jig(120*p),.16,v*.9,'sine',at,55*p);hiss(.05,v*.5,jig(1100),at,500,.9);
+ const t=AC.currentTime+at,d=.32,o=AC.createOscillator(),a=env(d,v*.55,at,bus.sfx,.008),N=64,cv=new Float32Array(N),f0=jig(230*p,.06);
+ for(let i=0;i<N;i++){const k=i/(N-1),s=k*d;cv[i]=f0*(1+.9*k)*(1+.22*Math.exp(-s*9)*Math.sin(s*2*Math.PI*15))}
+ o.type='sine';o.frequency.setValueCurveAtTime(cv,t,d);o.connect(a);run1(o,t,d)}
+// 熊猫的小叫声：锯齿波过两个会移动的共振峰（嘤、哈欠、哭）
+const VOICE={eep:[.17,[950,1350,1100],[800,1100,900],[2300,2700,2400]],eep2:[.13,[1150,1500,1300],[900,1200,1000],[2500,2900,2600]],
+ yawn:[.75,[520,640,300],[500,900,420],[1500,1300,900]],cry:[.9,[900,760,430],[650,850,500],[2000,1500,1000]]};
+function voice(kind='eep',v=.12,at=0,p=1){if(!room())return;const[d0,pt,f1,f2]=VOICE[kind],d=jig(d0,.08),k=jig(p,.06),t=AC.currentTime+at,o=AC.createOscillator(),a=AC.createGain();o.type='sawtooth';
+ const glide=(x,q,m=1)=>{x.setValueAtTime(q[0]*m,t);x.linearRampToValueAtTime(q[1]*m,t+d*.3);x.linearRampToValueAtTime(q[2]*m,t+d)};glide(o.frequency,pt,k);
+ if(kind==='cry'){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=7;lg.gain.value=28*k;l.connect(lg).connect(o.frequency);run1(l,t,d)}
+ a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+Math.min(.04,d*.25));a.gain.setValueAtTime(v,t+d*.55);a.gain.linearRampToValueAtTime(.0001,t+d);
+ for(const[f,g,q]of[[f1,1,6],[f2,.45,8]]){const b=AC.createBiquadFilter(),h=AC.createGain();b.type='bandpass';b.Q.value=q;h.gain.value=g;glide(b.frequency,f,Math.sqrt(k));o.connect(b).connect(h).connect(a)}
+ a.connect(bus.sfx);a.connect(bus.rev);run1(o,t,d)}
+function whistle(f0,f1,d,v=.06,at=0){const a=note(f0,d,v,'sine',at,f1,bus.sfx,.02);if(a)a.connect(bus.rev);note(f0*2,d*.6,v*.15,'sine',at,f1*2)}
+function chime(f,v=.06,at=0,d=1.1,out){[[1,1,1],[2.76,.4,.55],[5.4,.16,.3]].forEach(([m,g,l])=>{const a=note(f*m,d*l,v*g,'sine',at,0,out,.003);if(a)a.connect(bus.rev)})}
+function pluck(f,v=.05,at=0,d=.5,out){const a=note(f,d,v,'triangle',at,0,out,.003);note(f*2,d*.45,v*.3,'sine',at,0,out,.003);note(f*3.01,d*.2,v*.15,'sine',at,0,out,.003);if(a)a.connect(bus.rev)}
+function wood(f=900,v=.08,at=0){note(f,.06,v,'sine',at,f*.7);hiss(.015,v*.6,3000,at)}
+function bubble(v=.07,at=0){note(jig(500),.09,v,'sine',at,jig(1100))}
+const PEN=[392,440,494,587,659,784,880,988,1175,1319,1568]; // G 大调五声
+function sfx(k,b,v){if(!on())return;const p=b?SZ[b.t]:1;
+ if(k==='land'){const s=Math.min(1,.35+(v||0)/700);squish(p,.36*s);if(Math.random()<.55)voice(p>1.1?'eep2':'eep',.12,.07,p)}
+ else if(k==='drop'){whistle(1300,820,.22,.09);hiss(.12,.05,1800,0,900,.7)}
+ else if(k==='ready')bubble(.11)
+ else if(k==='sleep'){chime(PEN[(Math.max(1,v)-1)%PEN.length],.05);if(Math.random()<.25)voice('yawn',.09,.15,p)}
+ else if(k==='fall'){duck(1.6);whistle(950,260,.75,.05);voice('cry',.1,.25,p);note(80,.25,.18,'sine',.75,40);hiss(.08,.1,400,.75,150,.7,'lowpass')}
+ else if(k==='milestone'){duck(1.2);[0,2,4,5,7].forEach((i,j)=>chime(PEN[i]*1,.06,j*.08,1.3));hiss(.6,.03,4000,.1,1500,.5)}
+ else if(k==='heart'){[4,6,8].forEach((i,j)=>chime(PEN[i],.05,j*.07,.7))}
+ else if(k==='rot')wood(1100,.14)
+ else if(k==='ui')wood(700,.12)
+ else if(k==='end'){duck(2.2);[[4,0],[2,.18],[0,.36],[3,.54]].forEach(([i,t])=>pluck(PEN[i],.08,t,.9));chime(PEN[7],.04,.54,1.6)}
+ else if(k==='record'){duck(2.4);[0,2,4,7,9].forEach((i,j)=>pluck(PEN[i],.08,j*.1,.9));chime(PEN[10],.06,.5,1.8);voice('eep',.1,.55);voice('eep2',.1,.72)}}
 const SZ={cub:1.35,sit:1,lie:.95,ball:1.15,twin:1.1,big:.8};
-function sfx(k,b,v){const p=b?SZ[b.t]:1;
- if(k==='land'){const vol=Math.min(.28,.06+v/2500);tone(300*p,620*p,.09,'sine',vol);tone(620*p,380*p,.12,'sine',vol*.7,.08)}
- else if(k==='drop')tone(700,900,.06,'triangle',.08);
- else if(k==='fall'){tone(520,180,.55,'triangle',.16);tone(440,150,.5,'sine',.08,.05)}
- else if(k==='milestone'){[660,830,990].forEach((f,i)=>tone(f,f*1.01,.2,'sine',.15,i*.09))}
- else if(k==='sleep')tone(240*p,200*p,.18,'sine',.04)
- else if(k==='rot')tone(500,620,.05,'square',.03)}
+function duck(d=1){if(!on())return;const x=bus.bgm.gain,t=AC.currentTime;x.cancelScheduledValues(t);x.setValueAtTime(x.value,t);x.linearRampToValueAtTime(.15,t+.05);x.setValueAtTime(.15,t+d*.6);x.linearRampToValueAtTime(.5,t+d)}
+// 背景音乐：慢悠悠的五声音阶拨弦，四句轮着来；高处天黑后换成八音盒
+const _=-1,VERSE=[[2,_,4,_,5,_,4,2,1,_,2,_,4,_,_,_,5,_,7,_,5,4,2,_,4,_,_,_,_,_,_,_],[4,_,5,_,7,_,5,4,2,_,4,_,1,_,_,_,2,_,1,_,0,_,1,2,1,_,_,_,_,_,_,_],[7,_,8,_,7,5,4,_,5,_,7,_,9,_,_,_,8,_,7,_,5,_,4,5,4,_,_,_,_,_,_,_]],SONG=[0,1,0,2];
+function music(){const live=state==='play'||state==='title';if(!on()||tuneOff||!live){nextB=0;return}const now=AC.currentTime;if(!nextB||nextB<now-.2)nextB=now+.1;
+ const alt=-cam/100,night=alt>11,o=bus.bgm,pace=.27;
+ while(nextB<now+.15){const at=Math.max(0,nextB-now),b=beat%32,bar=Math.floor(beat/32)%4,m=VERSE[SONG[bar]][b];
+  if(m>=0){if(night)chime(PEN[m]*2,.03,at,.8,o);else pluck(PEN[m],.045,at,.6,o)}
+  if(b%8===0)note([196,165,147,165][b>>3]/2,.9,.06,'sine',at,0,o,.02);
+  if(b%8===4)note([294,247,220,247][b>>3]/2,.5,.035,'sine',at,0,o,.02);
+  if(b%4===2)hiss(.03,.012,7000,at,0,.8,'highpass',o);
+  beat++;nextB+=pace}}
+function bed(x,v){if(Math.abs(x.v-v)>.002){x.v=v;x.a.gain.setTargetAtTime(v,AC.currentTime,.3)}}
+// 环境：竹林的风、偶尔的鸟叫，睡着的熊猫越多，呼噜声越明显
+function soundTick(dt){if(!AC||!bus)return;if(!on()){bed(bus.wind,0);bed(bus.snore,0);return}
+ const alt=Math.max(0,-cam/100),live=state==='play'||state==='title'||state==='over';
+ bed(bus.wind,live?.028+Math.min(.03,alt*.003):.008);
+ const z=g?g.W.bodies.filter(b=>b.sleep&&b.st==='rest'&&b.y1>cam&&b.y0<cam+SH/S).length:(state==='title'?3:0);
+ const br=.5+.5*Math.sin(tm*2*Math.PI*.23);bed(bus.snore,state==='pause'?0:Math.min(.05,z*.007)*br*br);
+ if(state==='play'||state==='title'){birdT-=dt;if(birdT<=0){birdT=4+Math.random()*7;if(alt<9){const f=jig(2900,.15);note(f,.07,.025,'sine',0,f*1.25);note(f*1.1,.06,.02,'sine',.1,f*1.4)}}}}
+// 测试：用离线上下文渲染一段声音，返回峰值和均方根
+window.__snd={async hear(code,sec=1.5){const old=[AC,bus,ends,muted];AC=new OfflineAudioContext(2,44100*sec,44100);muted=false;wire();let buf;
+ try{new Function('S','with(S){'+code+'}')({sfx,squish,voice,whistle,chime,pluck,wood,bubble,note,hiss,PEN});buf=await AC.startRendering()}finally{[AC,bus,ends,muted]=old}
+ let pk=0,ss=0;const d=buf.getChannelData(0);for(const x of d){const a=Math.abs(x);if(a>pk)pk=a;ss+=x*x}return{peak:+pk.toFixed(3),rms:+Math.sqrt(ss/d.length).toFixed(4)}}};
 
 // ---- 粒子 ----
 let parts=[];
@@ -374,7 +436,7 @@ function home(){state='title';g=null;show('title');$('hud').classList.remove('sh
 function hud(){if(!g)return;$('hHl').textContent=tr('高度','Height');$('hHv').textContent=m(g.W.h)+tr(' 米',' m');
  if(g.mode==='daily'){const left=g.seq.length-g.idx;$('hN').textContent=tr('还剩 ','Left ')+left+tr(' 只','')}
  else $('hN').innerHTML='<span style="letter-spacing:2px">'+'🐼'.repeat(g.hearts)+'<span style="opacity:.25">'+'🐼'.repeat(3-g.hearts)+'</span></span>';
- $('bMute').innerHTML=muted?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>';
+ const mk=muted?1:0;if($('bMute').dataset.m!==String(mk)){$('bMute').dataset.m=mk;$('bMute').innerHTML=muted?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>';$('bMute').setAttribute('aria-label',muted?tr('打开声音','Sound on'):tr('关掉声音','Sound off'))}
  drawNext()}
 function drawNext(){const c=$('nc').getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,128,104);if(!g)return;
  const t=g.seq[g.idx+1];$('nextL').textContent=tr('下一只','Next');if(!t)return;const d=TYPES[t],s=Math.min(100/(2*d.a+12),80/(2*d.b+30));
@@ -391,7 +453,11 @@ addEventListener('keyup',e=>keys[e.key]=false);
 $('bRot').onclick=()=>{audio();rotate()};
 function pause(){if(state!=='play')return;state='pause';show('pause')}
 $('bPause').onclick=pause;$('bResume').onclick=()=>{state='play';show(null)};$('bHome').onclick=home;$('bHome2').onclick=home;
-$('bMute').onclick=()=>{muted=!muted;store.set('mute',muted);hud()};
+$('bMute').onclick=()=>{muted=!muted;store.set('mute',muted);audio();hud();if(!muted)sfx('ui')};
+$('bMusic').onclick=()=>{tuneOff=!tuneOff;store.set('tuneOff',tuneOff);nextB=0;musicUi()};
+function musicUi(){$('bMusic').textContent=tuneOff?tr('音乐：关','Music: off'):tr('音乐：开','Music: on')}
+// 所有按钮轻轻一响，也借这一下解锁声音
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();if(b.id!=='bRot'&&b.id!=='bMute')sfx('ui')},true);
 $('bDaily').onclick=()=>start('daily');$('bFree').onclick=()=>start('free');$('bAgain').onclick=()=>start(g?g.mode:'free');
 $('bHelp').onclick=()=>show('help');$('bHelpOk').onclick=()=>show('title');
 $('bLang').onclick=()=>{lang=lang==='en'?'zh':'en';store.set('lang',lang);try{const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(null,'',u)}}catch{}titleUi()};
@@ -408,7 +474,7 @@ function finish(){state='over';const d=g.mode==='daily',k=d?'d.'+seedKey:'free';
  $('oH').innerHTML=m(g.peak)+'<small>'+tr(' 米',' m')+'</small>';
  $('oS').textContent=tr(n+' 只熊猫睡成一堆','A pile of '+n+' sleeping pandas')+' · '+tr('最好 ','Best ')+m(best)+tr(' 米',' m')+(d?' · '+tr('明天换一组熊猫','New pandas tomorrow'):'');
  $('bShare').textContent=tr('分享成绩','Share');$('bAgain').textContent=d?tr('再叠一次','Try again'):tr('再来一局','Play again');$('bHome2').textContent=tr('回首页','Home');
- snap();setTimeout(()=>show('over'),500)}
+ sfx(g.peak>prev&&prev>0?'record':'end');snap();setTimeout(()=>show('over'),500)}
 // 结算图：把整堆熊猫缩进小画布
 function snap(){const c=$('oc').getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,440,300);
  const B=g.W.bodies.filter(b=>b.st==='rest');let x0=-PW/2,x1=PW/2,y0=-60;for(const b of B){x0=Math.min(x0,b.x0);x1=Math.max(x1,b.x1);y0=Math.min(y0,b.y0)}
@@ -422,9 +488,10 @@ function frame(ms){const dt=Math.min(1/30,(ms-lastMs)/1000||1/60);lastMs=ms;tm+=
   update(g,dt);
   for(const e of g.W.ev){if(e.e==='land'){sfx('land',e.b,e.v);if(e.v>180)puff(e.b.cx,e.b.y1,6,'rgba(255,255,255,.9)')}
    else if(e.e==='fall'){sfx('fall',e.b);pop.push({x:e.b.cx,y:e.b.cy-40,s:tr('哎呀！','Oops!'),t:0})}
-   else if(e.e==='sleep')sfx('sleep',e.b)
-   else if(e.e==='heart')pop.push({x:0,y:-g.W.h-60,s:tr('回来一只熊猫 🐼','+1 panda 🐼'),t:0})}
+   else if(e.e==='sleep'){g.zn=(g.zn||0)+1;sfx('sleep',e.b,g.zn)}
+   else if(e.e==='heart'){sfx('heart');}if(e.e==='heart')pop.push({x:0,y:-g.W.h-60,s:tr('回来一只熊猫 🐼','+1 panda 🐼'),t:0})}
   if(g.W.h>=nextMile*100){sfx('milestone');leaves(-nextMile*100);pop.push({x:0,y:-nextMile*100-30,s:nextMile+tr(' 米！',' m!'),t:0,big:1});nextMile=Math.floor(g.W.h/100)+1}
+  const rd=ready(g);if(rd&&!wasReady)sfx('ready');wasReady=rd;
   hud();if(g.over)finish()}
  // 镜头
  const VH=SH/S;let target=GY+60-VH;
@@ -438,7 +505,7 @@ function frame(ms){const dt=Math.min(1/30,(ms-lastMs)/1000||1/60);lastMs=ms;tm+=
   for(const b of W.bodies){if(b.y1<cam-40||b.y0>cam+VH+40)continue;drawPanda(X,b,b.px,b.py,moodOf(b,W.time),tm)}
   if(state==='play'&&ready(g)){held()}
   else if(state==='play'&&g.idx<g.seq.length){held(.35)}}
- drawParts(dt);
+ drawParts(dt);soundTick(dt);music();
  for(const p of pop){p.t+=dt;X.globalAlpha=Math.max(0,1-p.t/1.4);X.font='700 '+(p.big?30:20)+'px '+(lang==='en'?'Fredoka':'"ZCOOL KuaiLe"')+',sans-serif';X.textAlign='center';X.lineWidth=5;X.strokeStyle='#fff';X.strokeText(p.s,p.x,p.y-p.t*30);X.fillStyle=INK;X.fillText(p.s,p.x,p.y-p.t*30)}
  X.globalAlpha=1;pop=pop.filter(p=>p.t<1.4);
  requestAnimationFrame(frame)}
@@ -461,7 +528,7 @@ function titleUi(){document.documentElement.lang=tr('zh-CN','en');document.title
  const bf=store.get('free');$('bFree').innerHTML=tr('自由叠','Free Play')+'<small>'+(bf?tr('最好 ','Best ')+m(bf)+tr(' 米',' m'):tr('掉三只就结束，每叠高 1 米回一只','Three falls ends it; every meter earns one back'))+'</small>';
  $('bHelp').textContent=tr('怎么玩','How to play');$('bLang').textContent=tr('English','中文');$('bLang').lang=tr('en','zh-CN');
  $('hT').textContent=tr('怎么玩','How to play');$('bHelpOk').textContent=tr('知道啦','Got it');
- $('pT').textContent=tr('歇一会儿','Paused');$('bResume').textContent=tr('继续叠','Resume');$('bHome').textContent=tr('回首页','Home');
+ $('pT').textContent=tr('歇一会儿','Paused');$('bResume').textContent=tr('继续叠','Resume');$('bHome').textContent=tr('回首页','Home');musicUi();
  $('bRot').setAttribute('aria-label',tr('转一下','Rotate'));
  const H=[['sit',tr('拖到想放的位置，松手放下。电脑上也可以用方向键和空格。','Drag to aim, let go to drop. Arrow keys and Space work too.')],
   ['lie',tr('躺平的、抱团的、缩成球的，形状都不一样。↻ 可以转 45°。','Lying, hugging, curled in a ball: each shape stacks differently. ↻ turns 45°.')],

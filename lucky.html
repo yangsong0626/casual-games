@@ -363,7 +363,8 @@ const pop=(s,x,y,c='#fff3dc',z=30,f)=>fx.push({k:'txt',s,x,y:Math.max(y,62/S+z*.
 // ---- 声音 ----
 let AC=null,bus=null,ends=[],mute=!!store.get('mute'),tuneOff=!!store.get('tuneOff'),beat=0,nextB=0,charge=null;
 const on=()=>AC&&!mute&&(AC.state==='running'||!!AC.startRendering);
-function audio(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();wire()}catch{AC=null}if(AC&&AC.state!=='running')AC.resume().catch(()=>{})}
+function audio(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch{} // iPhone 静音键下也出声
+ if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();wire()}catch{AC=null}if(AC&&AC.state!=='running')AC.resume().catch(()=>{})}
 // 总线：音效、音乐、环境声各一路，再合到压限器，多声齐响也不破
 function wire(){const c=AC,m=c.createGain(),cp=c.createDynamicsCompressor(),bed=c.createGain();m.gain.value=.7;cp.threshold.value=-16;cp.knee.value=12;cp.ratio.value=6;cp.attack.value=.003;cp.release.value=.16;m.connect(cp).connect(c.destination);
  const way=v=>{const n=c.createGain();n.gain.value=v;n.connect(m);return n};
